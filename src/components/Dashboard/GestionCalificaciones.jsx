@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion as Motion } from 'framer-motion';
 import {
   BookOpen, Users, Search, Save, Loader2, ChevronRight,
@@ -10,7 +10,7 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import BoletinVistaOficial from './BoletinVistaOficial';
 
-const LAPSOS = ['1er Lapso', '2do Lapso', '3er Lapso'];
+import { LAPSOS, readTerms, saveTerms, saveGrade } from '../../lib/academicTerms.mjs';
 
 const MAP_LAPSO_TO_MOMENTO = {
   '1er Lapso': 'Primer Momento',
@@ -67,25 +67,27 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
   const [profesorSeleccionado, setProfesorSeleccionado] = useState(null);
   const [estudiantesAdmin, setEstudiantesAdmin] = useState([]);
   const [estudianteSeleccionado, setEstudianteSeleccionado] = useState(null);
-  const [lapsosActivos, setLapsosActivos] = useState({
-    '1er Lapso': true,
-    '2do Lapso': true,
-    '3er Lapso': true
-  });
+  const [lapsosActivos, setLapsosActivos] = useState(null);
+  const [termBusy, setTermBusy] = useState(false);
+  const [termError, setTermError] = useState('');
+  const original = useRef({});
 
   const isTeacher = rol === 'profesor' || rol === 'teacher';
   const isAdmin = rol === 'admin';
   const canEditTotal = isAdmin || isTeacher;
   const canEdit = rol === 'admin' || rol === 'profesor' || rol === 'teacher';
 
-  // Cargar configuracion de lapsos activos
-  useEffect(() => {
-    const fetchSettings = async () => {
-      const { data } = await supabase.from('system_settings').select('*').eq('key', 'active_terms').single();
-      if (data?.value) setLapsosActivos(data.value);
-    };
-    fetchSettings();
-  }, []);
+  async function fetchSettings() {
+    setTermBusy(true);
+    setTermError('');
+    try {
+      setLapsosActivos(await readTerms(supabase));
+    } catch {
+      setLapsosActivos(null);
+      setTermError('No se pudieron consultar los períodos.');
+    } finally { setTermBusy(false); }
+  }
+  useEffect(() => { fetchSettings(); }, []);
 
   // Cargar datos segun rol
   useEffect(() => {
@@ -147,22 +149,31 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
   // Fetch students and grades when class is selected
   useEffect(() => {
     if (!claseActiva) return;
+    let cancelled = false;
     const fetchStudentsAndGrades = async () => {
+      setMensaje(null);
+      setGrades({});
+      setEstudiantes([]);
+      original.current = {};
       setLoading(true);
       try {
-        const { data: enrollments } = await supabase
+        const { data: enrollments, error: rosterError } = await supabase
           .from('subject_enrollments').select('student_id, profiles:student_id(id, full_name, id_card, avatar_url)')
           .eq('class_id', claseActiva.id);
 
+        if (cancelled) return;
+        if (rosterError) throw rosterError;
         const students = (enrollments || []).map(e => e.profiles).filter(Boolean);
-        setEstudiantes(students);
+
 
         const studentIds = students.map(s => s.id);
         if (studentIds.length > 0) {
-          const { data: all } = await supabase
+          const { data: all, error: gradeError } = await supabase
             .from('grades').select('*')
             .eq('class_id', claseActiva.id)
             .in('student_id', studentIds);
+          if (cancelled) return;
+          if (gradeError) throw gradeError;
 
           const isQual = isQualitativeSubject(claseActiva?.title);
 
@@ -194,15 +205,18 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
               partials: Array(10).fill('')
             };
           });
+          original.current = structuredClone(map);
           setGrades(map);
+          setEstudiantes(students);
         }
       } catch (err) {
-        console.error('Error fetching grades:', err);
+        if (!cancelled) setMensaje({tipo:'error',texto:'No se pudieron cargar los alumnos y sus notas. Vuelve a abrir la materia.'});
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchStudentsAndGrades();
+    return () => { cancelled = true; };
   }, [claseActiva]);
 
   const handlePartialChange = (studentId, lapso, index, value) => {
@@ -223,10 +237,15 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
   };
 
   const toggleTerm = async (term) => {
-    if (!isAdmin) return;
-    const newValue = { ...lapsosActivos, [term]: !lapsosActivos[term] };
-    setLapsosActivos(newValue);
-    await supabase.from('system_settings').upsert({ key: 'active_terms', value: newValue });
+    if (!isAdmin || !lapsosActivos || termBusy) return;
+    setTermBusy(true);
+    setTermError('');
+    try {
+      setLapsosActivos(await saveTerms(supabase,lapsosActivos,term));
+    } catch {
+      setLapsosActivos(null);
+      setTermError('No se confirmó el cambio. Comprueba los permisos o si otra persona modificó los períodos.');
+    } finally { setTermBusy(false); }
   };
 
   const descargarPDF = async (studentName) => {
@@ -304,17 +323,23 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
 
   const handleSave = async () => {
     if (!claseActiva) return;
-    if (!isAdmin && !lapsosActivos[lapsoActivo]) {
+    if (!isAdmin && !lapsosActivos?.[lapsoActivo]) {
       setMensaje({ tipo: 'error', texto: 'Período cerrado por el administrador.' });
       return;
     }
     setSaving(true);
+    setMensaje(null);
+    let confirmed = 0;
     try {
       const isQual = isQualitativeSubject(claseActiva.title);
       const upserts = [];
       Object.entries(grades).forEach(([studentId, lapsos]) => {
         Object.entries(lapsos).forEach(([term, gData]) => {
-          if (gData && (gData.score !== '' || gData.partials.some(p => p !== ''))) {
+          if (JSON.stringify(gData) === JSON.stringify(original.current[studentId]?.[term])) return;
+          if (!isAdmin && term !== 'Revisión' && !lapsosActivos?.[term]) {
+            throw new Error('Hay cambios en un período cerrado.');
+          }
+          if (gData) {
             let finalScore = null;
             if (term === 'Revisión') {
               finalScore = gData.score === '' ? null : Number(gData.score);
@@ -339,24 +364,14 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
       });
 
       for (const item of upserts) {
-        const { data: existing } = await supabase
-          .from('grades')
-          .select('id')
-          .eq('student_id', item.student_id)
-          .eq('class_id', item.class_id)
-          .eq('term', item.term)
-          .maybeSingle();
-
-        if (existing) {
-          await supabase.from('grades').update({ score: item.score, partial_scores: item.partial_scores }).eq('id', existing.id);
-        } else {
-          await supabase.from('grades').insert(item);
-        }
+        await saveGrade(supabase,item);
+        original.current[item.student_id][item.term] = structuredClone(grades[item.student_id][item.term]);
+        confirmed++;
       }
-      setMensaje({ tipo: 'success', texto: '¡Guardado con éxito!' });
-      setTimeout(() => setMensaje(null), 3000);
+      setMensaje({ tipo:'success', texto:confirmed ? 'Notas guardadas y confirmadas.' : 'No hay cambios pendientes.' });
     } catch (err) {
-      setMensaje({ tipo: 'error', texto: 'Error: ' + err.message });
+      setMensaje({ tipo:'error', texto:'Registros confirmados en este intento: ' + confirmed + '. ' + (err.message || 'No se completó el guardado.') });
+      if (!isAdmin) await fetchSettings();
     } finally {
       setSaving(false);
     }
@@ -396,7 +411,8 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
   };
 
   const dk = isDarkMode;
-  const isTermLocked = !isAdmin && !lapsosActivos[lapsoActivo];
+  const isTermLocked = saving || (!isAdmin && (termBusy || !lapsosActivos?.[lapsoActivo]));
+  const termStatus = termError && <p role="alert" className="p-3 text-red-700">{termError} <button type="button" className="underline" disabled={termBusy} onClick={fetchSettings}>Volver a consultar</button></p>;
 
   // VISTA ADMIN PRINCIPAL
   if (isAdmin && !claseActiva && !estudianteSeleccionado) {
@@ -414,6 +430,7 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
           </div>
         </div>
 
+        {termStatus}
         {/* PANEL DE CONTROL DE LAPSOS */}
         <div className={`p-6 rounded-[2.2rem] border shadow-xl transition-all ${dk ? 'bg-[#0d0e12] border-white/10' : 'bg-white border-slate-100'}`}>
           <div className="flex flex-col lg:flex-row justify-between items-center gap-6">
@@ -429,18 +446,20 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
               {LAPSOS.map(l => (
                 <button
                   key={l}
+                  disabled={!lapsosActivos || termBusy}
+                  aria-pressed={lapsosActivos?.[l]}
                   onClick={() => toggleTerm(l)}
                   className={`
                     flex items-center gap-3 px-8 py-4 rounded-2xl border-2 transition-all shadow-lg
-                    ${lapsosActivos[l]
+                    ${lapsosActivos?.[l]
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-600 shadow-emerald-100 hover:scale-105'
                       : 'bg-red-50 border-red-200 text-red-600 opacity-50 hover:opacity-100'}
                   `}
                 >
-                  {lapsosActivos[l] ? <Unlock size={18} className="animate-pulse" /> : <Lock size={18} />}
+                  {lapsosActivos?.[l] ? <Unlock size={18} className="animate-pulse" /> : <Lock size={18} />}
                   <span className="text-xs font-black uppercase tracking-widest">{MAP_LAPSO_TO_MOMENTO[l] || l}</span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${lapsosActivos[l] ? 'bg-emerald-200' : 'bg-red-200'}`}>
-                    {lapsosActivos[l] ? 'ABIERTO' : 'CERRADO'}
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${lapsosActivos?.[l] ? 'bg-emerald-200' : 'bg-red-200'}`}>
+                    {termBusy ? 'CONSULTANDO' : !lapsosActivos ? 'SIN CONFIRMAR' : lapsosActivos[l] ? 'ABIERTO' : 'CERRADO'}
                   </span>
                 </button>
               ))}
@@ -583,6 +602,7 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
           <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-6">
               <button
+                disabled={saving}
                 onClick={() => { setClaseActiva(null); setEstudiantes([]); setGrades({}); }}
                 className={`p-3 rounded-2xl transition-all active:scale-90 ${dk ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:bg-vinotinto-800 hover:text-white'}`}
               >
@@ -641,6 +661,7 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
           </div>
         </div>
 
+        {termStatus}
         {mensaje && (
           <div className={`p-5 rounded-2xl font-black uppercase text-xs tracking-widest text-center shadow-lg animate-bounce ${mensaje.tipo === 'success' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-red-50 text-red-600 border border-red-200'}`}>
             {mensaje.texto}

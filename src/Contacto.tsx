@@ -1,3 +1,4 @@
+import { sendSchoolMail } from './lib/schoolMail';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -32,19 +33,19 @@ const Contacto = () => {
     try {
       const response = await fetch('/api/contact', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-School-Delivery': 'browser' },
         body: JSON.stringify(formData)
       });
       const result = await response.json();
-      if (response.ok && result.success) {
+      if (response.ok && (result.delivery || result.success)) {
+        if (result.delivery) await sendSchoolMail(result.delivery);
         alert('¡Mensaje enviado con éxito! Nos pondremos en contacto pronto.');
         setFormData({ name: '', email: '', subject: '', message: '' });
       } else {
         alert(result.error || 'No se pudo confirmar el envío del mensaje.');
       }
     } catch (error) {
-      console.error('Error:', error);
-      alert('Error de conexión.');
+      alert('No se pudo confirmar el envío del correo. Tus datos siguen en el formulario.');
     } finally {
       setIsSubmitting(false);
     }

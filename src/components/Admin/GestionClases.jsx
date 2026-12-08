@@ -54,19 +54,13 @@ const GestionClases = ({ isDarkMode, onAuditClass }) => {
     fetchData();
   }, []);
 
+  const [loadError,setLoadError] = useState(false);
   const fetchData = async () => {
+    setLoadError(false);
     setLoading(true);
     try {
-      const [
-        { data: classesData },
-        { data: teachersData },
-        { data: studentsData },
-        { data: enrollmentsData },
-        { data: lessonsData },
-        { data: materialsData },
-        { data: tasksData }
-      ] = await Promise.all([
-        supabase.from('classes').select('*, profiles(full_name)').order('title'),
+      const results = await Promise.all([
+        supabase.from('classes').select('*, profiles!classes_instructor_id_fkey(full_name)').order('title'),
         supabase.from('profiles').select('id, full_name').eq('role', 'teacher').order('full_name'),
         supabase.from('profiles').select('id, full_name, id_card, grade, grade_level').eq('role', 'student').order('full_name'),
         supabase.from('subject_enrollments').select('class_id, student_id, profiles(full_name, grade, grade_level)'),
@@ -75,6 +69,17 @@ const GestionClases = ({ isDarkMode, onAuditClass }) => {
         supabase.from('tasks').select('id, class_id')
       ]);
 
+      const failed = results.find(result => result.error);
+      if (failed) throw failed.error;
+      const [
+        { data: classesData },
+        { data: teachersData },
+        { data: studentsData },
+        { data: enrollmentsData },
+        { data: lessonsData },
+        { data: materialsData },
+        { data: tasksData }
+      ] = results;
       const lessonToClass = {};
       (lessonsData || []).forEach(l => { lessonToClass[l.id] = l.class_id; });
 
@@ -99,7 +104,7 @@ const GestionClases = ({ isDarkMode, onAuditClass }) => {
       setClasses(classesWithStudents);
       setTeachers(teachersData || []);
       setStudents((studentsData || []).map(s => ({ ...s, grade: s.grade || s.grade_level || '' })));
-    } catch (error) { console.error(error); } finally { setLoading(false); }
+    } catch (error) { setLoadError(true); console.error(error); } finally { setLoading(false); }
   };
 
   const handleDeleteClass = async (cls) => {
@@ -229,6 +234,7 @@ const GestionClases = ({ isDarkMode, onAuditClass }) => {
 
   return (
     <div className="space-y-8">
+      {loadError && <p role="alert">No se pudo actualizar el listado de materias. <button type="button" onClick={fetchData}>Reintentar</button></p>}
       {/* HEADER BANNER */}
       <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
         <div>

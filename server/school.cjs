@@ -25,18 +25,28 @@ async function request(path, row) {
   if (!row) return res.json();
 }
 
-async function mail({subject, text}) {
-  const user = process.env.EMAIL_USER, pass = process.env.EMAIL_PASS;
-  if (!user || !pass) {
-    const err = Error('Correo no configurado');
-    err.code = 'MAIL_CONFIG';
-    throw err;
-  }
-  const transport = require('nodemailer').createTransport({
-    service:'gmail', auth:{user,pass}, connectionTimeout:10000, greetingTimeout:10000, socketTimeout:15000
+// Identificadores públicos de la plantilla que ya usa el colegio.
+// La clave privada opcional para clientes REST nunca se entrega al navegador.
+function delivery(params) {
+  return {
+    serviceId: process.env.EMAILJS_SERVICE_ID || 'service_mer5y18',
+    templateId: process.env.EMAILJS_TEMPLATE_ID || 'template_q76xiya',
+    publicKey: process.env.EMAILJS_PUBLIC_KEY || '8hwM5ErrYtzPhV_Wa',
+    params
+  };
+}
+
+async function mail(params) {
+  const config = delivery(params);
+  const result = await fetch('https://api.emailjs.com/api/v1.0/email/send',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({service_id:config.serviceId,template_id:config.templateId,
+      user_id:config.publicKey,template_params:params,accessToken:process.env.EMAILJS_PRIVATE_KEY}),
+    signal:AbortSignal.timeout(15000)
   });
-  const result = await transport.sendMail({from:user,to:process.env.ADMIN_EMAIL || user,subject,text});
-  if (!result.accepted?.length) throw Error('Sin destinatario aceptado');
+  if (!result.ok || (await result.text()).trim() !== 'OK') {
+    throw Object.assign(Error('EmailJS no confirmó el envío'),{code:'EMAILJS_'+result.status});
+  }
 }
 
 function method(req,res,allowed) {
@@ -46,5 +56,5 @@ function method(req,res,allowed) {
   return false;
 }
 
-module.exports = {fields, method, mail, insert:row=>request('admissions',row),
+module.exports = {fields, method, mail, delivery, insert:row=>request('admissions',row),
   news:()=>request('school_news?select=*&order=created_at.desc')};

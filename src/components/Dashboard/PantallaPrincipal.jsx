@@ -105,6 +105,7 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
   // 2. FUNCIÓN PARA CARGAR CLASES
   const fetchClases = async (userId) => {
     setLoadingClases(true);
+    setClassError(false);
     try {
       const esDocente = rol === 'profesor' || rol === 'teacher';
 
@@ -112,7 +113,7 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
         // SI ES DOCENTE: Buscamos las clases donde él es el profesor
         const { data, error } = await supabase
           .from('classes')
-          .select('*, profiles(full_name)')
+          .select('*, profiles!classes_instructor_id_fkey(full_name)')
           .eq('instructor_id', userId)
           .order('title');
         
@@ -128,17 +129,18 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
         setCursosEjemplo(transformed);
       } else {
         // SI ES ESTUDIANTE: Buscamos sus inscripciones
-        const { data: enrollments } = await supabase
+        const { data: enrollments, error: enrollmentError } = await supabase
           .from('subject_enrollments')
           .select('class_id')
           .eq('student_id', userId);
 
+        if (enrollmentError) throw enrollmentError;
         const classIds = enrollments?.map(e => e.class_id) || [];
 
         if (classIds.length > 0) {
           const { data, error } = await supabase
             .from('classes')
-            .select('*, profiles(full_name)')
+            .select('*, profiles!classes_instructor_id_fkey(full_name)')
             .in('id', classIds)
             .order('title');
 
@@ -157,6 +159,7 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
         }
       }
     } catch (error) {
+      setClassError(true);
       console.error("Error fetching classes:", error);
     } finally {
       setLoadingClases(false);
@@ -164,6 +167,7 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
   };
 
   const [cursosEjemplo, setCursosEjemplo] = useState([]);
+  const [classError,setClassError] = useState(false);
   const [loadingClases, setLoadingClases] = useState(true);
 
   // Función para manejar el clic en una tarea (Calendario o Dropdown)
@@ -367,6 +371,8 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
                         >
                           {loadingClases ? (
                              <div className="col-span-full py-20 text-center text-gray-400 font-bold uppercase tracking-widest text-[10px]">Cargando aulas virtuales...</div>
+                          ) : classError ? (
+                             <div role="alert">No se pudieron consultar tus materias. <button type="button" onClick={() => fetchClases(infoUsuario.id)}>Reintentar</button></div>
                           ) : cursosEjemplo.length === 0 ? (
                              <div className="col-span-full py-20 text-center text-gray-400 font-bold uppercase tracking-widest text-[10px]">No tienes clases asignadas todavía</div>
                           ) : cursosEjemplo.map((curso, indice) => (

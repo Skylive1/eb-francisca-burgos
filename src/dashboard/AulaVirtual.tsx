@@ -219,7 +219,7 @@ const AulaVirtual = ({ isDarkMode }: AulaVirtualProps) => {
       const { data: profileData } = await supabase.from('profiles').select('*').eq('id', user.id).single();
       setProfile(profileData);
 
-      const { data: enrollmentData } = await supabase.from('subject_enrollments').select('class_id, classes(id, title, description, color_bg, instructor_id, profiles(full_name))').eq('student_id', user.id);
+      const { data: enrollmentData } = await supabase.from('subject_enrollments').select('class_id, classes(id, title, description, color_bg, instructor_id, profiles!classes_instructor_id_fkey(full_name))').eq('student_id', user.id);
       const formattedCourses = enrollmentData?.map((item: any) => ({
         id: item.classes.id, title: item.classes.title, description: item.classes.description, color_bg: item.classes.color_bg, instructor_name: item.classes.profiles?.full_name || 'Por asignar'
       })) || [];

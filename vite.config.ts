@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import schoolApi from './server/local-api.cjs';
 import viteCompression from 'vite-plugin-compression';
 
 export default defineConfig({
   plugins: [
+    schoolApi,
     react(),
     // Compresión Gzip pre-calculada
     viteCompression({ algorithm: 'gzip', ext: '.gz' }),

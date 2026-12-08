@@ -1,6 +1,6 @@
+import { sendSchoolMail } from './lib/schoolMail';
 import React from 'react';
 import { motion, useInView } from 'framer-motion';
-import emailjs from '@emailjs/browser';
 import {
   FileText, ClipboardCheck, UserCheck, CreditCard,
   ArrowRight, CheckCircle2, ChevronRight, Calendar,
@@ -142,7 +142,7 @@ const Admisiones = () => {
     try {
       const response = await fetch('/api/admissions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-School-Delivery': 'browser' },
         body: JSON.stringify(formData)
       });
 
@@ -153,10 +153,20 @@ const Admisiones = () => {
 
       const result = await response.json();
       if (!result.success) throw new Error('No se pudo confirmar la solicitud.');
-      setNotified(result.notified === true);
+      let sent = result.notified === true;
+      if (result.delivery) {
+        try {
+          await sendSchoolMail(result.delivery);
+          sent = true;
+        } catch {
+          // La solicitud ya existe. Evitar que se vuelva a registrar por un fallo del aviso.
+          sent = false;
+        }
+      }
+      setNotified(sent);
       setIsSubmitted(true);
       setFormData({ parentName: '', email: '', phone: '', studentName: '', grade: '', message: '' });
-      setTimeout(() => setIsSubmitted(false), 5000);
+      if (sent) setTimeout(() => setIsSubmitted(false), 5000);
     } catch (error: any) {
       console.error('Error al enviar admisión:', error);
       setSubmitError(`Error técnico: ${error.message || 'Revisa la consola'}`);

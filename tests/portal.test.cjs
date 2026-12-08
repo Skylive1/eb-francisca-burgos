@@ -2,10 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const contact = { name:'Prueba', email:'qa@example.invalid', subject:'Prueba', message:'<b>texto</b>' };
 const admission = { parentName:'QA', email:contact.email, phone:'000', studentName:'QA', grade:'1' };
-async function call(route, method, body, deps={}) {
+async function call(route, method, body, deps={}, browser=false) {
   const handler = require('../api/'+route+'.js');
   const res={headers:{},setHeader(k,v){this.headers[k]=v},status(n){this.code=n;return this},json(v){this.body=v;return this}};
-  await handler({method,body},res,deps);
+  await handler({method,body,headers:browser?{'x-school-delivery':'browser'}:{}},res,deps);
   return res;
 }
 test('Las tres funciones arrancan y validan antes de conectar servicios',async()=>{
@@ -18,7 +18,7 @@ test('Las tres funciones arrancan y validan antes de conectar servicios',async()
 test('Contacto solo confirma cuando el transporte acepta el mensaje',async()=>{
   let sent;
   const r=await call('contact','POST',contact,{mail:async m=>{sent=m}});
-  assert.equal(r.code,200);assert.ok(sent.text.includes(contact.message));assert.equal(sent.html,undefined);
+  assert.equal(r.code,200);assert.equal(sent.message,contact.message);assert.equal(sent.grade,contact.subject);
   assert.equal((await call('contact','POST',contact,{mail:async()=>{throw Error('SMTP')}})).code,502);
 });
 test('Admisión guardada y aviso fallido no invitan a repetir el registro',async()=>{
@@ -36,4 +36,17 @@ test('Un fallo de registro impide el aviso de admisión',async()=>{
 test('Noticias devuelve la lista o comunica el fallo del origen',async()=>{
   assert.deepEqual((await call('news','GET',null,{news:async()=>[]})).body,[]);
   assert.equal((await call('news','GET',null,{news:async()=>{throw Error('DB')}})).code,502);
+});
+
+test('El navegador recibe la plantilla original y el servidor no duplica el envío',async()=>{
+  let mails=0,rows=0;
+  const deps={mail:async()=>{mails++},insert:async()=>{rows++}};
+  const a=await call('contact','POST',contact,deps,true);
+  assert.equal(a.code,200);assert.equal(a.body.delivery.params.parentName,contact.name);
+  assert.equal(a.body.delivery.params.grade,contact.subject);
+  assert.equal(a.body.delivery.templateId,'template_q76xiya');
+  assert.equal(a.body.success,undefined);
+  const b=await call('admissions','POST',admission,deps,true);
+  assert.equal(b.code,201);assert.equal(b.body.delivery.params.studentName,'QA');
+  assert.equal(b.body.success,true);assert.equal(rows,1);assert.equal(mails,0);
 });

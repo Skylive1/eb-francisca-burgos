@@ -13,11 +13,14 @@ module.exports = async function admissions(req,res,services=school) {
     return res.status(502).json({error:'No se pudo confirmar el registro de la solicitud.'});
   }
   // La solicitud ya se guardó. Un fallo del aviso no debe provocar una segunda alta.
+  const params = {...data,message:data.message || 'Sin mensaje'};
+  res.setHeader('Cache-Control','no-store');
+  if (req.headers?.['x-school-delivery']==='browser') {
+    return res.status(201).json({success:true,delivery:school.delivery(params)});
+  }
   let notified = false;
   try {
-    await services.mail({subject:'Nueva solicitud de admisión',
-      text:['Representante: '+row.parent_name,'Correo: '+row.email,'Teléfono: '+row.phone,
-        'Estudiante: '+row.student_name,'Grado: '+row.grade,'',row.message || ''].join('\n')});
+    await services.mail(params);
     notified = true;
   } catch (error) {
     console.error('Aviso de admisión',error.code || 'MAIL_FAILED');
