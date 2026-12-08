@@ -35,11 +35,12 @@ const Contacto = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       });
-      if (response.ok) {
+      const result = await response.json();
+      if (response.ok && result.success) {
         alert('¡Mensaje enviado con éxito! Nos pondremos en contacto pronto.');
         setFormData({ name: '', email: '', subject: '', message: '' });
       } else {
-        alert('Error al enviar el mensaje. Por favor intente más tarde.');
+        alert(result.error || 'No se pudo confirmar el envío del mensaje.');
       }
     } catch (error) {
       console.error('Error:', error);

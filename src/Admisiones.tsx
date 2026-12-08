@@ -125,6 +125,7 @@ const Admisiones = () => {
     grade: '',
     message: ''
   });
+  const [notified, setNotified] = React.useState(false);
   const [isSubmitted, setIsSubmitted] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
@@ -150,6 +151,9 @@ const Admisiones = () => {
         throw new Error(errorData.error || 'Error en el servidor');
       }
 
+      const result = await response.json();
+      if (!result.success) throw new Error('No se pudo confirmar la solicitud.');
+      setNotified(result.notified === true);
       setIsSubmitted(true);
       setFormData({ parentName: '', email: '', phone: '', studentName: '', grade: '', message: '' });
       setTimeout(() => setIsSubmitted(false), 5000);
@@ -598,9 +602,9 @@ const Admisiones = () => {
                     <div className="w-20 h-20 bg-gold/20 rounded-full flex items-center justify-center mx-auto">
                       <CheckCircle2 size={40} className="text-gold" />
                     </div>
-                    <h4 className="text-3xl font-display font-black text-white tracking-tighter">¡Solicitud Enviada!</h4>
+                    <h4 className="text-3xl font-display font-black text-white tracking-tighter">¡Solicitud registrada!</h4>
                     <p className="text-white/50 font-medium max-w-md mx-auto">
-                      Hemos recibido sus datos correctamente. Nuestro equipo de admisiones se pondrá en contacto con usted en las próximas 24 horas hábiles.
+                      {notified ? 'Se guardaron sus datos y se envió el aviso a Admisiones.' : 'Sus datos quedaron registrados. No se pudo confirmar el aviso por correo. No vuelva a enviar la solicitud.'}
                     </p>
                   </motion.div>
                 ) : (
