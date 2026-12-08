@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parent
 out=root.parent
 tmp=Path(tempfile.mkdtemp(prefix='diagramas-'))
 ink='173449'; gray='445F70'; pale='F1F5F7'; wine='812540'; teal='00695E'; blue='215E90'; gold='925714'; steel='627A88'; white='FFFFFF'
-cols=[wine,blue,teal,'654785',wine,gold,'535D70',blue]
+cols=[wine,blue,teal,'654785',wine,'535D70',blue]
 groups=[];flows=[]
 for s in (root/'flujos.txt').read_text(encoding='utf8').splitlines():
  if s.startswith('#'):groups.append(s[1:])
@@ -24,7 +24,7 @@ for row in (root/'esquema.txt').read_text(encoding='utf8').splitlines():
   if ref:
    for par in ref.split(','):links.append((par,n,k,opt))
  tables[n]=(desc,fs)
-assert len(tables)==32
+assert len(tables)==31
 doc=pdf.open();mx=X.Element('mxfile',host='app.diagrams.net');toc=[];jump=[];frames={};errors=[]
 def rgb(c):return tuple(int(c[i:i+2],16)/255 for i in (0,2,4))
 def width(t,z,b=False):return pdf.get_text_length(t,fontname='hebo' if b else 'helv',fontsize=z)
@@ -97,8 +97,8 @@ def heading(tag,title,sub,c=wine):
 def save_img(path,scale):p.get_pixmap(matrix=pdf.Matrix(scale,scale),alpha=False).save(path)
 # Índice enlazado, con los títulos agrupados según la navegación y los servicios.
 page('Índice',editable=False);toc.append([1,'Índice de módulos',1])
-heading('Documentación del sistema   /   01','Flujos de la plataforma escolar','52 procesos agrupados en ocho áreas. Seleccione un título para abrir su diagrama.')
-for col,gs in enumerate(([0,1,2],[3,4,5,6,7])):
+heading('Documentación del sistema   /   01','Flujos de la plataforma escolar','46 procesos agrupados en siete áreas. Seleccione un título para abrir su diagrama.')
+for col,gs in enumerate(([0,1,2],[3,4,5,6])):
  x=36+col*279;y=135
  for g in gs:
   label(x,y,268,19,groups[g],12,cols[g],True);y+=23
@@ -141,7 +141,7 @@ doc=pdf.open();mx=X.Element('mxfile',host='app.diagrams.net');nodes={};seen=set(
 page('Modelo general',1900,1620)
 label(46,28,1780,21,'U.E.P. FRANCISCA ELENA BURGOS    /    ARQUITECTURA DE DATOS    /    08.12.2026',15,wine,True)
 label(46,61,1780,50,'Modelo entidad-relación general',38,ink,True)
-label(46,116,1800,26,'30 tablas de public, una de aula_private y la identidad de auth.users. Cada flecha va del registro de origen a la tabla que contiene la clave foránea.',18,gray)
+label(46,116,1800,26,'29 tablas de public en el proyecto, una de aula_private y la identidad de auth.users. Cada flecha va del registro de origen a la tabla que contiene la clave foránea.',18,gray)
 rule(46,157,1808,wine)
 def card(n,x,y,w,h,c,lines,alias=None):
  # Un único nodo editable agrupa nombre y claves. El PDF distingue ambos niveles por color.
@@ -154,15 +154,15 @@ def link(a,b,pts,c,keys):
  edge(nodes[a],nodes[b],pts,c,thick=1.75)
  for k in keys.split():seen.add((a.split('@')[0],b,k))
 card('auth.users',46,190,295,76,wine,'PK  id     ·     Identidad de acceso')
-card('profiles',433,472,235,176,wine,'PK / FK  id\n\nUn perfil por cuenta como máximo. El rol distingue estudiante, docente, administración y cafetín.')
+card('profiles',433,472,235,176,wine,'PK / FK  id\n\nUn perfil por cuenta como máximo. El rol distingue estudiante, docente y administración.')
 card('classes',1214,480,209,151,blue,'PK  id\nFK  instructor_id?\n\nMateria asignada a un perfil docente.')
 link('auth.users','profiles',[(341,228),(550,228),(550,472)],wine,'id')
 label(559,245,118,40,'1 cuenta\n0 o 1 perfil',14,wine)
 link('profiles','classes',[(626,472),(626,423),(691,423),(691,175),(1318,175),(1318,480)],wine,'instructor_id')
 label(1030,179,270,24,'Docente de la materia',14,wine,True,'right')
-left=[('profile_requests','FK  user_id?'),('notifications','FK  user_id?'),('audit_logs','FK  user_id?'),('wellness_reports','FK  student_id?'),('transactions','FK  student_id'),('qr_access_logs','FK  student_id? y scanner_id?'),('challenges','FK  winner_1?, winner_2? y winner_3?')]
+left=[('profile_requests','FK  user_id?'),('notifications','FK  user_id?'),('audit_logs','FK  user_id?'),('wellness_reports','FK  student_id?'),('transactions','FK  student_id'),('qr_access_logs','FK  student_id? y scanner_id?')]
 for j,(n,fields) in enumerate(left):
- y=294+108*j;card(n,46,y,295,90,wine,'PK  id     ·     '+tables[n][0]+'\n'+fields)
+ y=305+124*j;card(n,46,y,295,90,wine,'PK  id     ·     '+tables[n][0]+'\n'+fields)
  link('profiles',n,[(433,550),(386,550),(386,y+45),(341,y+45)],wine,' '.join(k for a,b,k,o in links if a=='profiles' and b==n))
 card('auth.users',788,202,306,65,wine,'Misma cuenta del extremo izquierdo',alias='auth.users@2')
 mid=[('classroom_reports','PK  id\nFK  student_id? y class_id?\nEl alumno referencia a cuenta y perfil.'),
@@ -236,7 +236,7 @@ for j,(a,b) in enumerate([
 for j,(t,s) in enumerate([
  ('Datos del dispositivo','El inventario identifica al docente por nombre. Becas, bienes, préstamos y mantenimiento dependen del navegador. También hay datos locales de progreso, medallas y copias de movimientos.'),
  ('Archivos','Las rutas de inscripción y entrega remiten a los depósitos privados enrollments y task-submissions. Los recursos de contenido usan también materiales e imagenes-contenido. Una ruta guardada como texto no garantiza que exista el archivo.'),
- ('Integraciones por confirmar','El código menciona cafeteria_inventory, cafeteria_orders y challenge_submissions. Estas tablas no aparecieron en el esquema público consultado. Los flujos correspondientes describen la lógica del código y requieren comprobar la integración.'),
+ ('Alcance del modelo','El diagrama incluye las tablas del proyecto y la referencia de identidad. Las tablas históricas ajenas al alcance quedan fuera. Los cuestionarios se guardan como actividades en tasks y sus intentos en quiz_attempts.'),
  ('Servicios de noticias','La portada y la API de Vercel consultan school_news. El servidor Express consulta news. Su esquema alternativo también define admissions. La existencia de un servicio en el repositorio no acredita su despliegue.')]):
  x=34+j%2*480;y=458+j//2*143
  label(x,y,450,23,t,15,wine,True);label(x,y+25,444,99,s,13,ink)
@@ -247,7 +247,7 @@ for i in range(8):
  page('Campos',1000,770,False)
  label(30,15,920,34,'Diccionario de datos     /     '+str(i+1)+' de 8',23,ink,True)
  label(30,52,945,22,'PK identifica la fila. Varios campos PK forman una sola clave. FK indica la tabla destino y siempre apunta a id. El signo ? permite NULL.',12,gray)
- toc.append([1,'Campos '+str(i*4+1)+' a '+str(i*4+4),p.number+1])
+ toc.append([1,'Campos '+str(i*4+1)+' a '+str(min(i*4+4,len(names))),p.number+1])
  for j,n in enumerate(names[i*4:i*4+4]):
   desc,fields=tables[n];x=30+j%2*475;y=85+j//2*323
   toc.append([2,n,p.number+1])
@@ -264,22 +264,22 @@ for i in range(8):
 page('Notas',1000,770,False);toc.append([1,'Alcance y restricciones repetidas',p.number+1])
 label(36,24,920,42,'Cómo interpretar el modelo',26,ink,True)
 for j,(t,s) in enumerate([
- ('Alcance del levantamiento',f'El catálogo del 8 de diciembre de 2026 incluye 30 tablas públicas y aula_private.login_limits. De auth.users se muestran solo id y email para situar la identidad. Se representan {len(links)} referencias distintas entre campos y tablas. Se omiten los esquemas internos del proveedor, los valores de las filas, las políticas de acceso y los valores predeterminados.'),
+ ('Alcance del levantamiento',f'El modelo del proyecto al 8 de diciembre de 2026 incluye 29 tablas públicas y aula_private.login_limits. De auth.users se muestran solo id y email para situar la identidad. Se representan {len(links)} referencias distintas entre campos y tablas. Se omiten los esquemas internos del proveedor, los valores de las filas, las políticas de acceso y los valores predeterminados.'),
  ('Cardinalidad y claves compuestas','Cada referencia obligatoria elige un origen y cada referencia opcional admite también NULL. Un origen puede tener muchas filas dependientes. En profiles, id es también la clave primaria, por lo que cada cuenta admite como máximo un perfil. En las claves únicas con campos opcionales, PostgreSQL puede admitir varias filas con NULL.'),
  ('Reportes de aula','classroom_reports.student_id referencia tanto profiles como auth.users. Para class_id se observaron dos restricciones hacia classes con acciones de borrado diferentes, SET NULL y CASCADE. Conviene revisar la intención y probar el borrado en un entorno aislado antes de modificar esas reglas.'),
  ('Actividades y entregas','tasks.lesson_id repite la referencia a lessons. En task_submissions y quiz_attempts se repite la unicidad del par actividad y estudiante. El gráfico agrupa las restricciones equivalentes. Una calificación en grades y la puntuación de una entrega se almacenan por separado.'),
  ('Lectura junto a los flujos','Las flechas del modelo físico salen de la tabla referenciada. En el mapa lógico de la primera página, las flechas discontinuas siguen la búsqueda desde el campo hasta su destino. La tabla auth.users se dibuja dos veces en el plano general para que se pueda seguir cada vínculo con claridad.'),
- ('Fuentes y límites de verificación','El catálogo se contrastó con el código de la revisión 53095bb. Los diagramas describen rutas, operaciones y decisiones principales. Los componentes complementarios pueden carecer de una ruta activa. La presencia de un flujo no acredita una prueba de extremo a extremo ni concede permisos al usuario.')]):
+ ('Fuentes y límites de verificación','El catálogo se contrastó con el código de la plataforma escolar. Los diagramas describen rutas, operaciones y decisiones principales. Los componentes complementarios pueden carecer de una ruta activa. La presencia de un flujo no acredita una prueba de extremo a extremo ni concede permisos al usuario.')]):
  y=84+j*110;label(36,y,920,23,t,16,wine,True);label(36,y+22,915,76,s,14,ink)
 doc.set_toc(toc);doc.save(out/'Diccionario-de-datos.pdf',garbage=4,deflate=True)
 assert not errors,errors
 fl=pdf.open(out/'Flujos-por-modulo.pdf')
-assert len(fl)==53 and sorted(v['page'] for v in fl[0].get_links())==list(range(1,53))
+assert len(fl)==len(flows)+1 and sorted(v['page'] for v in fl[0].get_links())==list(range(1,len(fl)))
 for i in range(1,len(fl)):
  assert [v['page'] for v in fl[i].get_links()]==[0]
  one=pdf.open();one.insert_pdf(fl,from_page=i,to_page=i,links=False)
  one.save(tmp/(f'{i:02}-'+slug(flows[i-1][1])+'.pdf'),garbage=4,deflate=True)
-for name,count in [('Modelo-general',2),('Flujos-por-modulo',52)]:
+for name,count in [('Modelo-general',2),('Flujos-por-modulo',len(flows))]:
  pages=X.parse(out/(name+'.drawio')).getroot()
  assert len(pages)==count and len({v.get('id') for v in pages})==count
  for d in pages:
@@ -294,5 +294,5 @@ with zipfile.ZipFile(out/'Diagramas.zip','w',zipfile.ZIP_DEFLATED) as z:
   if path.suffix in ['.txt','.py']:z.write(path,'fuentes/'+path.name)
 with zipfile.ZipFile(out/'Diagramas.zip') as z:
  assert z.testzip() is None
- assert sum(n.startswith('flujos/') for n in z.namelist())==156
+ assert sum(n.startswith('flujos/') for n in z.namelist())==3*len(flows)
 print(len(tables),'entidades,',len(links),'referencias distintas. Enlaces, archivos editables y ZIP verificados.')

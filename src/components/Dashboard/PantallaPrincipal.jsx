@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion as Motion } from 'framer-motion';
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, schoolRoute } from '../../lib/supabaseClient';
 
 // Importamos todas nuestras piezas de Lego en español
 import MenuLateral from './MenuLateral';
@@ -74,12 +74,13 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
         .eq('id', user.id)
         .single();
       
-      if (!profile) { onLogout(); return; }
-      if (profile.role==='cafetin') { window.location.replace('/cafetin'); return; }
-      if (['admin','director','teacher','profesor'].includes(profile.role)) {
-        window.location.replace(['admin','director'].includes(profile.role)?'/admin':'/profesor');
+      const route = schoolRoute(profile?.role);
+      if (!route) {
+        try { await supabase.auth.signOut({ scope: 'local' }); }
+        finally { window.location.replace('/portal'); }
         return;
       }
+      if (route !== '/dashboard') { window.location.replace(route); return; }
       if (profile) {
         setInfoUsuario({
           nombre: profile.full_name,
@@ -182,6 +183,8 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
+
+  if (!infoUsuario.id) return <p role="status">Verificando acceso al aula…</p>;
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden font-sans text-gray-800 relative z-0">

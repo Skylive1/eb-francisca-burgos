@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Bell, Trophy, MessageCircle, Zap, Shield, Eye, EyeOff } from 'lucide-react';
+import { X, Bell, Trophy, MessageCircle, Shield, Eye, EyeOff } from 'lucide-react';
 
 const SettingsPanel = ({ isOpen, onClose }) => {
   const [pref, setPref] = useState({
     xp: true,
-    challenges: true,
     community: true,
     system: false
   });
@@ -53,21 +52,6 @@ const SettingsPanel = ({ isOpen, onClose }) => {
                   </div>
                   <button onClick={() => toggle('xp')} className={`p-2 rounded-xl transition-all ${pref.xp ? 'bg-vinotinto-800 text-white' : 'bg-gray-200 text-gray-400'}`}>
                     {pref.xp ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between p-6 bg-slate-50 rounded-3xl border border-gray-50">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-blue-100 text-blue-700 rounded-2xl flex items-center justify-center">
-                      <Zap className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h5 className="text-sm font-black text-gray-900 uppercase tracking-tight">Retos Flash</h5>
-                      <p className="text-[10px] font-bold text-gray-400">Nuevos desafíos semanales</p>
-                    </div>
-                  </div>
-                  <button onClick={() => toggle('challenges')} className={`p-2 rounded-xl transition-all ${pref.challenges ? 'bg-vinotinto-800 text-white' : 'bg-gray-200 text-gray-400'}`}>
-                    {pref.challenges ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
                   </button>
                 </div>
 

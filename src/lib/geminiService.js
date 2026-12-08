@@ -229,52 +229,6 @@ Estructura de respuesta esperada:
   },
 
   /**
-   * Generador de Retos Flash para profesores (salida estructurada en JSON)
-   */
-  async generateTeacherChallenge(topic) {
-    try {
-      const interaction = await createInteraction({
-        system_instruction:
-          "Eres un consultor pedagógico experto de la U.E.P. Francisca Elena Burgos Delmoral. Generas retos educativos creativos de selección múltiple en español.",
-        input: `Genera un reto flash académico con 4 opciones de respuesta sobre el tema: "${topic}".`,
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: {
-            type: "object",
-            properties: {
-              pregunta: {
-                type: "string",
-                description: "Pregunta clara y desafiante sobre el tema",
-              },
-              opciones: {
-                type: "array",
-                items: { type: "string" },
-                description: "Exactamente 4 opciones de respuesta",
-              },
-              respuesta_correcta: {
-                type: "integer",
-                description: "Índice numérico del 0 al 3 que indica cuál de las 4 opciones es la correcta",
-              },
-              explicacion: {
-                type: "string",
-                description: "Justificación pedagógica breve de por qué esa es la respuesta correcta",
-              },
-            },
-            required: ["pregunta", "opciones", "respuesta_correcta", "explicacion"],
-          },
-        },
-      });
-
-      const rawText = extractOutputText(interaction);
-      return JSON.parse(rawText);
-    } catch (error) {
-      console.error("❌ [Gemini Challenge Gen Error]:", error);
-      return null;
-    }
-  },
-
-  /**
    * Feedback creativo para aportes y código de alumnos
    */
   async getCreativeFeedback(content, type = "codigo") {

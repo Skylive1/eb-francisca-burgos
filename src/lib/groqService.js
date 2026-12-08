@@ -8,6 +8,5 @@ export const groqService = {
   generateSummary: (...args) => geminiService.generateSummary(...args),
   getChatResponse: (...args) => geminiService.getChatResponse(...args),
   getTutorResponse: (...args) => geminiService.getTutorResponse(...args),
-  generateTeacherChallenge: (...args) => geminiService.generateTeacherChallenge(...args),
   getCreativeFeedback: (...args) => geminiService.getCreativeFeedback(...args),
 };

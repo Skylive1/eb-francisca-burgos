@@ -28,9 +28,6 @@ erDiagram
   profiles ||..o{ transactions : "student_id"
   profiles |o..o{ qr_access_logs : "student_id"
   profiles |o..o{ qr_access_logs : "scanner_id"
-  profiles |o..o{ challenges : "winner_1"
-  profiles |o..o{ challenges : "winner_2"
-  profiles |o..o{ challenges : "winner_3"
   auth_users {
     uuid id PK "obligatorio"
     text email  "opcional"
@@ -219,19 +216,6 @@ erDiagram
     uuid student_id FK "opcional"
     uuid scanner_id FK "opcional"
     timestamptz created_at  "opcional"
-  }
-  challenges {
-    uuid id PK "obligatorio"
-    timestamptz created_at  "obligatorio"
-    text title  "obligatorio"
-    text description  "obligatorio"
-    text month_year  "obligatorio"
-    timestamptz ends_at  "opcional"
-    boolean is_active  "opcional"
-    uuid winner_1 FK "opcional"
-    uuid winner_2 FK "opcional"
-    uuid winner_3 FK "opcional"
-    text link_url  "opcional"
   }
   admissions {
     integer id PK "obligatorio"

@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import {
   BrowserRouter as Router,
+  Navigate,
   Routes,
   Route,
   useLocation
@@ -15,7 +16,6 @@ import ScrollToTop from './components/Shared/ScrollToTop';
 import WhatsAppButton from './WhatsAppButton';
 
 // Lazy-loaded heavy components for code-splitting
-const PanelCafetin = lazy(() => import('./components/Dashboard/PanelCafetin'));
 const PanelProfesor = lazy(() => import('./components/Profesor/PanelProfesor'));
 const PanelAdmin = lazy(() => import('./components/Admin/PanelAdmin'));
 const PantallaPrincipal = lazy(() => import('./components/Dashboard/PantallaPrincipal'));
@@ -87,7 +87,6 @@ const AppContent = () => {
             <Route path="/privacidad" element={<MainLayout isScrolled={isScrolled}><Privacidad /></MainLayout>} />
             <Route path="/inscripcion" element={<FormularioInscripcion />} />
 
-            <Route path="/cafetin/*" element={<PanelCafetin />} />
             <Route path="/dashboard/*" element={<PantallaPrincipal rol="estudiante" onLogout={async () => {
                 await supabase.auth.signOut();
                 localStorage.clear();
@@ -105,6 +104,7 @@ const AppContent = () => {
                 localStorage.clear();
                 window.location.href = '/admin-login';
             }} />} />
+            <Route path="*" element={<Navigate to="/portal" replace />} />
           </Routes>
         </Suspense>
         

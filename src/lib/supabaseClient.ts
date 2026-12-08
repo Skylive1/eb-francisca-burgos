@@ -14,6 +14,15 @@ export async function schoolAction(body: Record<string, unknown>) {
   return data;
 }
 
+export function schoolRoute(role: unknown) {
+  switch (role) {
+    case 'admin': case 'director': return '/admin';
+    case 'teacher': case 'profesor': return '/profesor';
+    case 'student': case 'estudiante': return '/dashboard';
+    default: return null;
+  }
+}
+
 export async function login(identifier: string, password: string) {
   const id = identifier.trim();
   const result = id.includes('@')
@@ -21,12 +30,12 @@ export async function login(identifier: string, password: string) {
     : await supabase.auth.setSession(await schoolAction({ action: 'login', id, password }));
   if (result.error || !result.data.user) throw new Error('Acceso denegado');
   const { data } = await supabase.from('profiles').select('role').eq('id', result.data.user.id).single();
-  const routes: Record<string,string> = { cafetin:'/cafetin', admin:'/admin', director:'/admin', teacher:'/profesor', profesor:'/profesor', student:'/dashboard', estudiante:'/dashboard' };
-  if (!data || !Object.hasOwn(routes, data.role)) {
+  const route = schoolRoute(data?.role);
+  if (!route) {
     await supabase.auth.signOut({scope:'local'});
     throw new Error('Perfil no autorizado');
   }
-  return routes[data.role];
+  return route;
 }
 
 export async function privateUrl(bucket: 'task-submissions'|'enrollments', stored: string) {

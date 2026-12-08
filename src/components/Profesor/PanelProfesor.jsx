@@ -14,7 +14,6 @@ import GestorTareas from './GestorTareas';
 import GestorEstudiantes from './GestorEstudiantes';
 import SeguimientoEstudiantes from './SeguimientoEstudiantes';
 import ResumenProfesor from './ResumenProfesor';
-import IAChallengeGenerator from './IAChallengeGenerator';
 import AIAssistantBubble from '../Dashboard/AIAssistantBubble';
 import BoletinDigital from '../Dashboard/BoletinDigital';
 import CalendarioEscolar from '../Dashboard/CalendarioEscolar';
@@ -108,7 +107,7 @@ const PanelProfesor = ({ onLogout, rol }) => {
   };
 
   const haciaSeccion = (id) => {
-    if (['inicio', 'materiales', 'tareas', 'retos', 'perfil', 'boletin', 'estudiantes', 'seguimiento', 'vlog'].includes(id)) {
+    if (['inicio', 'materiales', 'tareas', 'perfil', 'boletin', 'estudiantes', 'seguimiento', 'vlog'].includes(id)) {
       setSeccionActiva(id);
       setClaseSeleccionada(null);
     } else {
@@ -308,9 +307,6 @@ const PanelProfesor = ({ onLogout, rol }) => {
                     <VlogEscolar rol={"student"} />
                   )}
 
-                  {seccionActiva === 'retos' && (
-                    <IAChallengeGenerator />
-                  )}
                 </>
             </Motion.div>
           </div>

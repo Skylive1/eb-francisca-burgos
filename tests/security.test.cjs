@@ -12,7 +12,7 @@ function load(file,context){
 function client(mock){
   return load('src/lib/supabaseClient.ts',{env:{VITE_SUPABASE_URL:'https://example.invalid',VITE_SUPABASE_ANON_KEY:'public'},require:()=>({createClient:()=>mock})});
 }
-for(const [role,path] of Object.entries({student:'/dashboard',teacher:'/profesor',admin:'/admin',cafetin:'/cafetin'})){
+for(const [role,path] of Object.entries({student:'/dashboard',teacher:'/profesor',admin:'/admin',director:'/admin',profesor:'/profesor',estudiante:'/dashboard'})){
  test('Entrada por cédula · '+role,async()=>{
   let verified=false;
   const db={functions:{invoke:async(name,{body})=>{assert.equal(name,'aula-segura');assert.equal(body.action,'login');return {data:{access_token:'ok'}}}},
@@ -21,6 +21,13 @@ for(const [role,path] of Object.entries({student:'/dashboard',teacher:'/profesor
   assert.equal(await client(db).login('V-123','example'),path);
  });
 }
+test('Un rol retirado no abre un panel y descarta la sesión local',async()=>{
+ let closed=false;
+ const db={auth:{signInWithPassword:async()=>({data:{user:{id:'old'}}}),signOut:async({scope})=>{closed=scope==='local'}},
+   from:()=>({select:()=>({eq:()=>({single:async()=>({data:{role:'cafetin'}})})})})};
+ await assert.rejects(client(db).login('old@example.invalid','example'),/Perfil no autorizado/);
+ assert.equal(closed,true);
+});
 test('Sin conexión no se abre una sesión local',async()=>{
  const db={auth:{signInWithPassword:async()=>{throw Error('offline')}}};
  await assert.rejects(client(db).login('admin@example.invalid','example'),/offline/);

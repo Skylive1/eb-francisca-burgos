@@ -11,7 +11,6 @@ import {
   Settings,
   X,
   Trophy,
-  Bot,
   CreditCard,
   Inbox,
   Heart,
@@ -211,25 +210,6 @@ const SidebarDashboard = ({
                   )}
                 </AnimatePresence>
               </div>
-
-              {/* BOTÓN RETOS IA */}
-              {esProfesor && (
-                <button
-                  onClick={() => { alCambiar('retos'); onClose(); }}
-                  className={`
-                    w-full flex items-center justify-between p-4 rounded-2xl transition-all duration-300 group
-                    ${activa === 'retos' 
-                      ? 'bg-gradient-to-r from-vinotinto-800 to-vinotinto-950 text-white shadow-lg'
-                      : 'text-vinotinto-800 bg-vinotinto-50 hover:bg-vinotinto-100 border border-vinotinto-200'}
-                  `}
-                >
-                  <div className="flex items-center gap-4">
-                    <Bot className={`w-5 h-5 transition-transform duration-300 ${activa === 'retos' ? 'scale-110' : 'group-hover:scale-110'}`} />
-                    <span className="text-xs font-black uppercase tracking-widest">Generador Retos IA</span>
-                  </div>
-                  {activa === 'retos' && <ChevronRight className="w-4 h-4 opacity-50" />}
-                </button>
-              )}
 
               <div className="pt-8 space-y-2">
                 <p className="px-4 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4">Sistema</p>
