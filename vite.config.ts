@@ -1,13 +1,38 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import viteCompression from 'vite-plugin-compression';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    // Compresión Gzip pre-calculada
+    viteCompression({ algorithm: 'gzip', ext: '.gz' }),
+    // Compresión Brotli ultra-eficiente
+    viteCompression({ algorithm: 'brotliCompress', ext: '.br' })
+  ],
   server: {
     proxy: {
-      '/api': { // Assuming proxy is used for /api endpoints. Adjust if necessary.
+      '/api': {
         target: 'http://localhost:4000',
         changeOrigin: true,
+      }
+    }
+  },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/framer-motion') || id.includes('node_modules/lucide-react')) {
+            return 'vendor-ui';
+          }
+          if (id.includes('node_modules/@supabase')) {
+            return 'vendor-supabase';
+          }
+          if (id.includes('node_modules/jspdf') || id.includes('node_modules/html2canvas') || id.includes('node_modules/xlsx')) {
+            return 'vendor-pdf-excel';
+          }
+        }
       }
     }
   }

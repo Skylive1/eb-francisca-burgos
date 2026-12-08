@@ -1,9 +1,9 @@
 import React from 'react';
-import { supabase } from '../../lib/supabaseClient';
+import { login } from '../../lib/supabaseClient';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { User, Lock, CheckCircle2 } from 'lucide-react';
-import escudoLogo from '../../escudo.png';
+import escudoLogo from '../../escudo.webp';
 
 const LOGO_URL = "/Fondo-Nuevo.png";
 
@@ -29,68 +29,9 @@ const Portal = () => {
     setLoading(true);
     setError('');
     try {
-      // 1. Limpiar cualquier rastro de sesión previa antes de intentar una nueva
-      await supabase.auth.signOut();
-      localStorage.clear(); 
-      
-      let finalEmailToUse = email.trim();
-
-      // Si no tiene arroba, asumimos que es una Cédula y buscamos su correo real
-      if (!finalEmailToUse.includes('@')) {
-        // Consultar la base de datos para buscar el correo asociado a esa cédula
-        const { data: profileCed , error: cedError } = await supabase
-          .from('profiles')
-          .select('email')
-          .ilike('id_card', finalEmailToUse)
-          .single();
-          
-        if (profileCed && profileCed.email) {
-          finalEmailToUse = profileCed.email; // Lo encontramos
-        } else {
-          // Si no lo encuentra, usamos el fallback ficticio y fallará naturalmente por credencial incorrecta
-          finalEmailToUse = `${finalEmailToUse}@fldsmfr.edu.ve`;
-        }
-      }
-      
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: finalEmailToUse.toLowerCase(),
-        password,
-      });
-
-      if (authError) {
-        throw authError;
-      }
-
-      if (data.user) {
-        // Consultar el rol en la tabla profiles
-        const { data: profile, error: profileError } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', data.user.id)
-          .single();
-
-        console.log('DEBUG LOGIN:', { userId: data.user.id, profile, profileError });
-
-        if (profileError || !profile) {
-          // Diagnóstico: mostrar el error exacto
-          console.error('Error de perfil:', profileError);
-          alert(`DEBUG: No se encontró perfil. Error: ${profileError?.message || 'perfil nulo'}. UserID: ${data.user.id}`);
-          navigate('/dashboard');
-        } else {
-          console.log('Rol encontrado:', profile.role);
-          if (profile.role === 'admin') {
-            navigate('/admin');
-          } else if (profile.role === 'teacher') {
-            navigate('/profesor');
-          } else if (profile.role === 'cafetin') {
-            navigate('/cafetin');
-          } else {
-            navigate('/dashboard');
-          }
-        }
-      }
-    } catch (err: any) {
-      setError(err.message || 'Error de conexión');
+      navigate(await login(email, password), {replace:true});
+    } catch {
+      setError('No se pudo iniciar sesión. Comprueba tu correo o cédula, contraseña y conexión.');
     } finally {
       setLoading(false);
     }

@@ -21,6 +21,7 @@ const CentroMensajes = ({ isDarkMode }) => {
   const [loading, setLoading] = useState(true);
   const [selectedMessage, setSelectedMessage] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [filter, setFilter] = useState('all');
 
   useEffect(() => {
     fetchMessages();
@@ -63,34 +64,44 @@ const CentroMensajes = ({ isDarkMode }) => {
 
   return (
     <div className="space-y-8 h-full">
-      <div className={`flex justify-between items-center p-8 rounded-[2.5rem] border transition-colors ${isDarkMode ? 'bg-white/5 backdrop-blur-xl border-white/10' : 'bg-white border-gray-100 shadow-xl'}`}>
+      {/* HEADER BANNER */}
+      <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
         <div>
-          <h3 className={`text-2xl font-black italic uppercase tracking-tighter flex items-center gap-3 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-            <HeartHandshake className="text-vinotinto-500" /> Buzón de Bienestar
-          </h3>
-          <p className="text-xs text-gray-500 font-bold uppercase tracking-widest mt-1">Gestión de convivencia escolar</p>
+          <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
+            Convivencia & Apoyo
+          </span>
+          <h2 className={`text-3xl font-display font-black tracking-tight uppercase italic mt-1 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+            Buzón de Atención Institucional
+          </h2>
         </div>
-        <div className="flex gap-4">
-           <div className="flex bg-white/5 p-1 rounded-xl border border-white/10">
-              {['all', 'pending', 'read'].map(filter => (
-                <button key={filter} className="px-4 py-2 text-[9px] font-black uppercase tracking-widest text-gray-500 hover:text-white transition-all">
-                  {filter}
-                </button>
-              ))}
-           </div>
+        <div className="flex items-center gap-3">
+          <div className={`flex rounded-full p-1 border ${isDarkMode ? 'bg-[#050608] border-white/5' : 'bg-gray-100 border-gray-200'}`}>
+            {['all', 'pending', 'read'].map(f => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={`px-4 py-1.5 rounded-full font-display font-black text-[10px] uppercase tracking-wider transition-all ${
+                  filter === f
+                    ? 'bg-vinotinto-800 text-white shadow-md'
+                    : isDarkMode ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-slate-900'
+                }`}
+              >
+                {f === 'all' ? 'Todos' : f === 'pending' ? 'Pendientes' : 'Leídos'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* LISTA DE MENSAJES */}
         <div className="lg:col-span-4 space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar pr-2">
           {loading ? (
             <div className="py-20 text-center"><Loader2 className="animate-spin text-vinotinto-500 mx-auto" /></div>
-          ) : messages.length === 0 ? (
+          ) : messages.filter(m => filter === 'all' || m.status === filter).length === 0 ? (
             <div className="p-10 text-center bg-white/5 rounded-[2rem] border border-dashed border-white/10">
                <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">Buzón vacío</p>
             </div>
-          ) : messages.map(msg => (
+          ) : messages.filter(m => filter === 'all' || m.status === filter).map(msg => (
             <Motion.div 
               key={msg.id}
               onClick={() => setSelectedMessage(msg)}
@@ -102,9 +113,9 @@ const CentroMensajes = ({ isDarkMode }) => {
             >
               <div className="flex justify-between items-start mb-3">
                  <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest ${
-                   msg.status === 'pending' ? 'bg-amber-500 text-black' : 'bg-white/10 text-gray-400'
+                   msg.status === 'pending' ? 'bg-amber-500 text-black' : msg.status === 'archived' ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-white/10 text-gray-400'
                  }`}>
-                   {msg.status}
+                   {msg.status === 'pending' ? 'Pendiente' : msg.status === 'archived' ? 'Archivado' : 'Leído'}
                  </span>
                  <span className="text-[9px] font-bold text-gray-500">{new Date(msg.created_at).toLocaleDateString()}</span>
               </div>
@@ -129,7 +140,7 @@ const CentroMensajes = ({ isDarkMode }) => {
                 <div className="flex justify-between items-start pb-8 border-b border-white/5">
                    <div className="flex items-center gap-6">
                       <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black ${isDarkMode ? 'bg-gradient-to-br from-vinotinto-800 to-black' : 'bg-vinotinto-50 border border-vinotinto-100'}`}>
-                        {selectedMessage.is_anonymous ? <ShieldAlert className="text-amber-500" /> : <User className="text-vinotinto-700" />}
+                         {selectedMessage.is_anonymous ? <ShieldAlert className="text-amber-500" /> : <User className="text-vinotinto-700" />}
                       </div>
                       <div>
                         <h4 className={`text-2xl font-black italic uppercase tracking-tighter ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{selectedMessage.subject}</h4>
@@ -158,10 +169,32 @@ const CentroMensajes = ({ isDarkMode }) => {
                   >
                     {actionLoading ? <Loader2 className="animate-spin" /> : <CheckCircle2 size={16} />} Marcar como Leído
                    </button>
-                   <button className="flex-1 py-5 bg-white/5 border border-white/10 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-white/10 transition-all">
-                    Archivar Mensaje
+                   <button
+                    disabled={actionLoading}
+                    onClick={() => handleUpdateStatus(selectedMessage.id, 'archived')}
+                    className="flex-1 py-5 bg-white/5 border border-white/10 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-white/10 transition-all"
+                   >
+                    {actionLoading ? <Loader2 className="animate-spin text-white" /> : 'Archivar Mensaje'}
                    </button>
-                   <button className="p-5 bg-red-500/10 text-red-500 rounded-2xl hover:bg-red-500 hover:text-white transition-all">
+                   <button
+                    disabled={actionLoading}
+                    onClick={async () => {
+                      if (!window.confirm('¿Seguro que deseas eliminar este mensaje de forma permanente del buzón?')) return;
+                      setActionLoading(true);
+                      try {
+                        const { error } = await supabase.from('mailbox_messages').delete().eq('id', selectedMessage.id);
+                        if (error) throw error;
+                        setMessages(messages.filter(m => m.id !== selectedMessage.id));
+                        setSelectedMessage(null);
+                        alert('✅ Mensaje eliminado del buzón correctamente.');
+                      } catch (err) {
+                        alert('❌ Error al eliminar el mensaje: ' + err.message);
+                      } finally {
+                        setActionLoading(false);
+                      }
+                    }}
+                    className="p-5 bg-red-500/10 text-red-500 rounded-2xl hover:bg-red-500 hover:text-white transition-all"
+                   >
                     <Trash2 size={18} />
                    </button>
                 </div>

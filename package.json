@@ -2,6 +2,7 @@
   "name": "web-francisca-burgos",
   "version": "0.1.0",
   "private": true,
+  "main": "electron/main.js",
   "dependencies": {
     "@emailjs/browser": "^4.4.1",
     "@google/generative-ai": "^0.24.1",
@@ -12,7 +13,6 @@
     "@testing-library/user-event": "^13.5.0",
     "@types/jest": "^27.5.2",
     "@types/node": "^22.12.0",
-    "@types/nodemailer": "^6.4.17",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "clsx": "^2.1.1",
@@ -21,7 +21,6 @@
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.7.0",
-    "nodemailer": "^8.0.7",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
@@ -29,14 +28,38 @@
     "react-router-dom": "^7.14.0",
     "tailwind-merge": "^3.5.0",
     "typescript": "^5.6.3",
-    "web-vitals": "^2.1.4"
+    "web-vitals": "^2.1.4",
+    "@types/nodemailer": "^6.4.17",
+    "nodemailer": "^8.0.7"
   },
   "scripts": {
     "predev": "node loader.js",
     "start": "node loader.js && vite --open",
     "dev": "npm run predev && vite --open",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "electron:dev": "concurrently \"vite --open=false\" \"wait-on http://localhost:5173 && electron .\"",
+    "electron:build": "tsc && vite build && electron-builder"
+  },
+  "build": {
+    "appId": "com.colegiofranciscaelena.admin",
+    "productName": "Francisca Elena Admin Desktop",
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "public/favicon.ico"
+    ],
+    "directories": {
+      "buildResources": "public",
+      "output": "dist-electron"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "public/favicon.ico"
+    }
   },
   "eslintConfig": {
     "extends": [
@@ -57,11 +80,19 @@
     ]
   },
   "devDependencies": {
-    "@vercel/node": "^5.8.1",
     "@vitejs/plugin-react": "^6.0.1",
     "autoprefixer": "^10.5.0",
+    "concurrently": "^9.1.2",
+    "electron": "^34.3.0",
+    "electron-builder": "^25.1.8",
+    "fs-extra": "^11.4.0",
+    "mammoth": "^1.9.1",
     "postcss": "^8.5.10",
     "tailwindcss": "^3.4.19",
-    "vite": "^8.0.9"
+    "vite": "^8.0.9",
+    "vite-plugin-compression": "^0.5.1",
+    "wait-on": "^8.0.2",
+    "xlsx": "^0.18.5",
+    "@vercel/node": "^5.8.1"
   }
 }

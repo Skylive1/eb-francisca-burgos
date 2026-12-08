@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
+import { logAuditEvent } from '../../lib/auditService';
 import { Loader2, Plus, Save, Trash2, Edit2, Calendar, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
 
 /**
@@ -82,11 +83,16 @@ const GestorTareas = ({ clase }) => {
     };
 
     try {
-      if (editandoID) {
-        await supabase.from('tasks').update(dataTarea).eq('id', editandoID);
-      } else {
-        await supabase.from('tasks').insert([dataTarea]);
-      }
+      const { error: dbError } = editandoID
+        ? await supabase.from('tasks').update(dataTarea).eq('id', editandoID)
+        : await supabase.from('tasks').insert([dataTarea]);
+      if (dbError) throw dbError;
+      await logAuditEvent({
+        action: editandoID ? 'editar_tarea' : 'crear_tarea',
+        entity: 'tasks',
+        entityId: editandoID || null,
+        details: `${editandoID ? 'Editó' : 'Creó'} tarea "${form.titulo}" en ${clase.title || clase.titulo}`,
+      });
       setModalAbierto(false);
       cargarTareas();
     } catch (error) {
@@ -98,7 +104,15 @@ const GestorTareas = ({ clase }) => {
 
   const eliminar = async (id) => {
     if (window.confirm('¿Estás seguro de que deseas eliminar esta tarea?')) {
-      await supabase.from('tasks').delete().eq('id', id);
+      const { error } = await supabase.from('tasks').delete().eq('id', id);
+      if (!error) {
+        await logAuditEvent({
+          action: 'eliminar_tarea',
+          entity: 'tasks',
+          entityId: id,
+          details: `Eliminó tarea en ${clase.title || clase.titulo}`,
+        });
+      }
       cargarTareas();
     }
   };

@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
   Users, Search, Shield, UserCircle, Loader2, Trash2, Edit2, 
   Plus, Mail, Lock, Save, X, Smartphone, Camera, GraduationCap,
   Briefcase, Hash, Phone, Key
 } from 'lucide-react';
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, schoolAction, createIsolatedAuthClient } from '../../lib/supabaseClient';
+import { logAuditEvent } from '../../lib/auditService';
 import SolicitudesAdmin from '../Dashboard/SolicitudesAdmin';
+import { getAvatarInfo, handleAvatarError, isDefaultOrPlaceholderAvatar } from '../../lib/avatarHelper';
 
 const GestionUsuarios = ({ isDarkMode }) => {
   const [users, setUsers] = useState([]);
@@ -47,7 +49,11 @@ const GestionUsuarios = ({ isDarkMode }) => {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('profiles').select('*').order('full_name');
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .order('full_name')
+        .limit(100);
       if (error) throw error;
       setUsers(data || []);
     } catch (error) { 
@@ -85,14 +91,14 @@ const GestionUsuarios = ({ isDarkMode }) => {
     e.preventDefault();
     setUpdating(true);
     try {
-      // 1. Crear usuario en Auth
-      const { data, error: authError } = await supabase.auth.signUp({
+      // 1. Crear usuario en Auth usando un cliente aislado para NO sobrescribir la sesión del Admin
+      const isolatedAuth = createIsolatedAuthClient();
+      const { data, error: authError } = await isolatedAuth.auth.signUp({
         email: newUser.email, 
         password: newUser.password,
         options: { 
           data: { 
             full_name: newUser.full_name, 
-            role: newUser.role 
           } 
         }
       });
@@ -100,17 +106,23 @@ const GestionUsuarios = ({ isDarkMode }) => {
 
       if (data.user) {
         // 2. Crear perfil en la tabla 'profiles'
-        const { error: profileError } = await supabase.from('profiles').upsert({
-          id: data.user.id, 
+        const { error: profileError } = await supabase.from('profiles').update({
           full_name: newUser.full_name, 
           role: newUser.role,
           id_card: newUser.cedula, 
-          email: newUser.email, 
           phone: newUser.phone,
           grade: newUser.role === 'student' ? newUser.grade : null,
-          avatar_url: newUser.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(newUser.full_name)}&background=random`
-        });
+          grade_level: newUser.role === 'student' ? newUser.grade : null,
+          avatar_url: newUser.avatar_url && !isDefaultOrPlaceholderAvatar(newUser.avatar_url) ? newUser.avatar_url : null
+        }).eq('id',data.user.id).eq('email',newUser.email.trim().toLowerCase()).select('id').single();
         if (profileError) throw profileError;
+
+        await logAuditEvent({
+          action: 'crear_usuario',
+          entity: 'profiles',
+          entityId: data.user.id,
+          details: `Creó usuario ${newUser.full_name} (${newUser.role})`,
+        });
       }
       
       setShowCreateModal(false);
@@ -128,17 +140,28 @@ const GestionUsuarios = ({ isDarkMode }) => {
     e.preventDefault();
     setUpdating(true);
     try {
-      // 1. Actualizar perfil en la tabla 'profiles'
+      const original = users.find(u=>u.id===editingUserId);
+      if (original && newUser.email.trim().toLowerCase() !== original.email?.toLowerCase()) {
+        if (!window.confirm('¿Confirmas que verificaste el nuevo correo de acceso?')) return;
+        await schoolAction({action:'email',userId:editingUserId,email:newUser.email});
+      }
       const { error: profileError } = await supabase.from('profiles').update({
         full_name: newUser.full_name, 
-        email: newUser.email, 
         id_card: newUser.cedula,
         role: newUser.role, 
         phone: newUser.phone,
-        grade: newUser.role === 'student' ? newUser.grade : null
-      }).eq('id', editingUserId);
+        grade: newUser.role === 'student' ? newUser.grade : null,
+        grade_level: newUser.role === 'student' ? newUser.grade : null
+      }).eq('id', editingUserId).select('id').single();
 
       if (profileError) throw profileError;
+
+      await logAuditEvent({
+        action: 'editar_usuario',
+        entity: 'profiles',
+        entityId: editingUserId,
+        details: `Actualizó usuario ${newUser.full_name} (${newUser.role})`,
+      });
 
       // 2. Intentar actualizar contraseña si se proporcionó una nueva
       if (newUser.password && newUser.password.trim() !== '') {
@@ -214,33 +237,18 @@ const GestionUsuarios = ({ isDarkMode }) => {
       });
 
       if (!invokeError && data?.success) {
+        await logAuditEvent({
+          action: 'eliminar_usuario',
+          entity: 'profiles',
+          entityId: user.id,
+          details: `Eliminó usuario ${user.full_name} (${user.role})`,
+        });
         alert('✅ Usuario y cuenta de acceso eliminados exitosamente.');
         fetchUsers();
         return;
       }
 
-      // 2. Fallback: Borrar el perfil (La base de datos limpiará el resto por el CASCADE)
-      console.warn("Edge Function no disponible, usando borrado por cascada de base de datos...");
-      
-      // Usamos .select() para verificar si realmente se borró algo
-      const { data: deletedData, error: profileError } = await supabase
-        .from('profiles')
-        .delete()
-        .eq('id', user.id)
-        .select();
-      
-      if (profileError) {
-        throw new Error(`Error de Base de Datos: ${profileError.message}`);
-      }
-
-      if (!deletedData || deletedData.length === 0) {
-        alert('⚠️ ATENCIÓN: El comando se ejecutó pero NO se borró ninguna fila en la base de datos.\n\nEsto suele pasar por:\n1. No tienes permisos de administrador en las políticas RLS de Supabase.\n2. El usuario ya no existe.\n\nVerifica las políticas RLS de la tabla "profiles".');
-      } else {
-        alert('✅ Perfil y datos vinculados eliminados exitosamente (vía Cascada).');
-      }
-      
-      fetchUsers();
-
+      throw new Error('No se confirmó la eliminación de la cuenta. Se conserva el perfil.');
     } catch (error) {
       console.error("Error al eliminar:", error);
       alert('❌ Error: ' + error.message);
@@ -249,62 +257,92 @@ const GestionUsuarios = ({ isDarkMode }) => {
     }
   };
 
-  const filteredUsers = users.filter(u => 
-    (u.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-     u.id_card?.includes(searchTerm) || 
-     u.email?.toLowerCase().includes(searchTerm.toLowerCase())) &&
-    (roleFilter === 'all' || u.role === roleFilter)
-  );
+  const filteredUsers = useMemo(() => {
+    const search = searchTerm.toLowerCase();
+    return users.filter(u =>
+      ((u.full_name || '').toLowerCase().includes(search) ||
+       (u.id_card || '').includes(search) ||
+       (u.email || '').toLowerCase().includes(search)) &&
+      (roleFilter === 'all' || u.role === roleFilter)
+    );
+  }, [users, searchTerm, roleFilter]);
 
   const getRoleBadge = (role) => {
     switch(role) {
       case 'admin': return 'bg-vinotinto-600 text-white border-vinotinto-400';
       case 'teacher': return 'bg-blue-600 text-white border-blue-400';
       case 'student': return 'bg-emerald-600 text-white border-emerald-400';
-      case 'cafetin': return 'bg-amber-600 text-white border-amber-400';
       default: return 'bg-slate-600 text-white';
     }
   };
 
   return (
-    <div className="space-y-10">
-      <div className="flex flex-col md:flex-row justify-end items-center gap-6 mb-10">
-        <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
+    <div className="space-y-8">
+      {/* HEADER BANNER & CONTROLS */}
+      <div className={`flex flex-col lg:flex-row justify-between items-start lg:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
+        <div>
+          <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
+            Directorio Académico
+          </span>
+          <h2 className={`text-3xl font-display font-black tracking-tight uppercase italic mt-1 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+            Gestión de Usuarios
+          </h2>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
           <select 
             value={roleFilter} 
             onChange={e => setRoleFilter(e.target.value)}
-            className={`px-4 py-4 rounded-2xl border-2 text-sm font-bold outline-none transition-all ${isDarkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-100 text-slate-900'}`}
+            className={`px-4 py-2.5 rounded-full text-xs font-black border outline-none cursor-pointer transition-all ${
+              isDarkMode
+                ? 'bg-white/5 border-white/10 text-white'
+                : 'bg-white border-gray-200 text-slate-800 shadow-sm'
+            }`}
           >
             <option value="all">Todos los Roles</option>
             <option value="student">Estudiantes</option>
             <option value="teacher">Profesores</option>
             <option value="admin">Administradores</option>
-            <option value="cafetin">Personal de Cafetín</option>
           </select>
-          <div className="relative w-full md:w-80">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
+
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
             <input 
-              type="text" placeholder="Buscar por nombre, cédula o email..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-              className={`w-full border-2 rounded-2xl pl-12 pr-6 py-4 text-sm outline-none transition-all focus:border-gold ${isDarkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-100 text-slate-900'}`}
+              type="text"
+              placeholder="Buscar por nombre, cédula o email..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              className={`w-full rounded-full pl-11 pr-4 py-2.5 text-xs font-bold border outline-none transition-all ${
+                isDarkMode
+                  ? 'bg-white/5 border-white/10 text-white focus:border-gold'
+                  : 'bg-white border-gray-200 text-slate-900 shadow-sm focus:border-vinotinto-800'
+              }`}
             />
           </div>
           
           {/* BOTÓN DE AVISOS / SOLICITUDES */}
           <button 
             onClick={() => setShowSolicitudes(!showSolicitudes)}
-            className={`relative p-4 rounded-2xl border-2 transition-all hover:scale-105 active:scale-95 ${showSolicitudes ? 'bg-vinotinto-800 border-vinotinto-600 text-white' : isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-white border-slate-100 text-slate-500'}`}
+            className={`relative p-2.5 rounded-full border transition-all hover:scale-105 active:scale-95 ${
+              showSolicitudes
+                ? 'bg-vinotinto-800 border-vinotinto-600 text-white'
+                : isDarkMode ? 'bg-white/5 border-white/10 text-gray-300' : 'bg-white border-gray-200 text-slate-700 shadow-sm'
+            }`}
             title="Solicitudes de cambio de perfil"
           >
-            <Shield size={24} />
+            <Shield size={18} />
             {pendingRequestsCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center border-2 border-slate-900 animate-bounce">
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center border border-slate-900 animate-bounce">
                 {pendingRequestsCount}
               </span>
             )}
           </button>
 
-          <button onClick={() => { resetForm(); setShowCreateModal(true); }} className="px-8 py-5 bg-gold text-slate-950 rounded-2xl font-black uppercase tracking-widest text-[11px] shadow-xl shadow-gold/10 hover:scale-105 transition-all flex items-center gap-3">
-            <Plus size={20} /> Nuevo Usuario
+          <button
+            onClick={() => { resetForm(); setShowCreateModal(true); }}
+            className="px-5 py-2.5 bg-vinotinto-800 text-white rounded-full font-display font-black uppercase tracking-wider text-xs shadow-lg shadow-vinotinto-900/30 hover:bg-vinotinto-900 hover:scale-105 transition-all flex items-center gap-2"
+          >
+            <Plus size={16} /> Nuevo Usuario
           </button>
         </div>
       </div>
@@ -323,7 +361,9 @@ const GestionUsuarios = ({ isDarkMode }) => {
           <SolicitudesAdmin isDarkMode={isDarkMode} />
         </Motion.div>
       ) : (
-        <div className={`${isDarkMode ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-100 shadow-2xl shadow-slate-200/50'} backdrop-blur-xl rounded-[3.5rem] border overflow-hidden`}>
+        <div className={`rounded-[2.2rem] border overflow-hidden shadow-xl transition-colors ${
+          isDarkMode ? 'bg-[#0d0e12] border-white/10' : 'bg-white border-slate-100'
+        }`}>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -343,11 +383,19 @@ const GestionUsuarios = ({ isDarkMode }) => {
                 <tr key={user.id} className="hover:bg-gold/5 transition-colors group">
                   <td className="px-10 py-7">
                     <div className="flex items-center gap-5">
-                      <img 
-                        src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name)}&background=random`} 
-                        alt="" 
-                        className="w-14 h-14 rounded-2xl border-2 border-white shadow-sm object-cover group-hover:scale-110 transition-transform"
-                      />
+                      {(() => {
+                        const userAvatar = getAvatarInfo(user.avatar_url);
+                        return (
+                          <div className="w-14 h-14 rounded-2xl border-2 border-white shadow-sm overflow-hidden bg-white shrink-0 group-hover:scale-110 transition-transform">
+                            <img
+                              src={userAvatar.src}
+                              alt={user.full_name || 'Usuario'}
+                              onError={handleAvatarError}
+                              className={`w-full h-full ${userAvatar.imgClass}`}
+                            />
+                          </div>
+                        );
+                      })()}
                       <div>
                         <p className={`text-base font-black transition-colors ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{user.full_name}</p>
                         <p className="text-[10px] text-slate-500 font-bold lowercase tracking-normal">{user.email}</p>
@@ -460,7 +508,6 @@ const GestionUsuarios = ({ isDarkMode }) => {
                           <option value="student">Estudiante</option>
                           <option value="teacher">Profesor</option>
                           <option value="admin">Administrador</option>
-                          <option value="cafetin">Personal de Cafetín</option>
                         </select>
                       </div>
                     </div>

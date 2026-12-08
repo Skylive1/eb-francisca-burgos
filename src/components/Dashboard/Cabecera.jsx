@@ -3,17 +3,22 @@ import { supabase } from '../../lib/supabaseClient';
 import CentroNotificaciones from './CentroNotificaciones';
 import { Bell } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { getAvatarInfo, handleAvatarError } from '../../lib/avatarHelper';
 
 const Cabecera = ({ toggleSidebar, onLogout, rol, isDarkMode, onNavigate, usuario }) => {
   const [notificacionesAbiertas, setNotificacionesAbiertas] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    if (usuario && usuario.email) {
-      // Contar notificaciones no leídas inicialmente
+    let active = true;
+    let channel;
+    const userEmail = usuario?.email;
+    const userIdProp = usuario?.id;
+
+    if (userEmail || userIdProp) {
       const inicializarNotificaciones = async () => {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.user) return;
+        if (!active || !session?.user) return;
 
         const userId = session.user.id;
         
@@ -23,10 +28,10 @@ const Cabecera = ({ toggleSidebar, onLogout, rol, isDarkMode, onNavigate, usuari
           .eq('user_id', userId)
           .eq('read', false);
         
+        if (!active) return;
         setUnreadCount(count || 0);
 
-        // Suscripción Realtime para actualizar el contador
-        const channel = supabase.channel('header-notifications')
+        const uniqueChannel = supabase.channel(`header-notifications-${userId}-${Date.now()}`)
           .on('postgres_changes', { 
             event: '*', 
             schema: 'public', 
@@ -37,12 +42,20 @@ const Cabecera = ({ toggleSidebar, onLogout, rol, isDarkMode, onNavigate, usuari
           })
           .subscribe();
 
-        return () => supabase.removeChannel(channel);
+        if (!active) {
+          supabase.removeChannel(uniqueChannel);
+          return;
+        }
+        channel = uniqueChannel;
       };
       
       inicializarNotificaciones();
     }
-  }, [usuario, rol]);
+    return () => {
+      active = false;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [usuario?.id, usuario?.email, rol]);
 
   const actualizarContador = async (userId) => {
     const { count } = await supabase
@@ -90,14 +103,17 @@ const Cabecera = ({ toggleSidebar, onLogout, rol, isDarkMode, onNavigate, usuari
       </div>
 
       {/* LADO DERECHO */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3 sm:gap-4">
         <div className="relative" ref={referenciaNotificaciones}>
-          <div
+          <button
+            type="button"
+            aria-label="Notificaciones"
+            aria-expanded={notificacionesAbiertas}
             onClick={() => setNotificacionesAbiertas(!notificacionesAbiertas)}
             className={`p-2.5 rounded-full transition-all border cursor-pointer transform active:scale-95 group ${notificacionesAbiertas ? 'bg-gold border-white' : 'bg-white/10 border-white/20 hover:bg-white/20'}`}
           >
             <Bell className={`w-6 h-6 ${notificacionesAbiertas ? 'text-vinotinto-900' : 'text-white'}`} />
-          </div>
+          </button>
 
           {unreadCount > 0 && (
             <div className="absolute -top-1 -right-1 flex h-4 w-4">
@@ -126,6 +142,38 @@ const Cabecera = ({ toggleSidebar, onLogout, rol, isDarkMode, onNavigate, usuari
             )}
           </AnimatePresence>
         </div>
+
+        {/* PERFIL DEL USUARIO EN CABECERA */}
+        {(() => {
+          const avatarInfo = getAvatarInfo(usuario?.img || usuario?.avatar_url);
+          const displayName = usuario?.nombre || 'Mi Perfil';
+          const displayCargo = usuario?.cargo || (rol === 'profesor' || rol === 'teacher' ? 'Docente' : 'Estudiante');
+          return (
+            <button
+              type="button"
+              onClick={() => onNavigate && onNavigate('perfil')}
+              title="Ver mi perfil académico"
+              className="flex items-center gap-3 pl-1.5 pr-3 sm:pr-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 transition-all active:scale-95 group"
+            >
+              <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-gold/80 bg-white shadow-md shrink-0">
+                <img
+                  src={avatarInfo.src}
+                  alt={displayName}
+                  onError={handleAvatarError}
+                  className={`w-full h-full ${avatarInfo.imgClass}`}
+                />
+              </div>
+              <div className="hidden md:block text-left leading-tight max-w-[160px]">
+                <span className="block text-xs font-black uppercase italic tracking-tight text-white group-hover:text-gold transition-colors truncate">
+                  {displayName}
+                </span>
+                <span className="block text-[9px] font-bold uppercase tracking-widest text-white/75 truncate">
+                  {displayCargo}
+                </span>
+              </div>
+            </button>
+          );
+        })()}
       </div>
     </header>
   );

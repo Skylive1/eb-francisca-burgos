@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion as Motion } from 'framer-motion';
 import { supabase } from '../../lib/supabaseClient';
 
@@ -14,19 +14,16 @@ import PieDePagina from './PieDePagina';
 import SettingsPanel from './SettingsPanel';
 import AIAssistantBubble from './AIAssistantBubble';
 import FinanzasEstudiante from './FinanzasEstudiante';
-import CafetinEstudiante from './CafetinEstudiante';
 import BuzonBienestar from './BuzonBienestar';
 import BoletinDigital from './BoletinDigital';
 import CalendarioEscolar from './CalendarioEscolar';
-import { Menu } from 'lucide-react';
+import { Menu, Sparkles, BookOpen, Clock } from 'lucide-react';
 import Cabecera from './Cabecera';
 import GestionPerfil from './GestionPerfil';
-import AjustesPerfil from '../Shared/AjustesPerfil';
-import InventarioCafetin from '../Admin/InventarioCafetin';
-import BandejaPedidos from './BandejaPedidos';
-import RegistroVentas from './RegistroVentas';
 import SolicitudesAdmin from './SolicitudesAdmin';
 import Inscripciones from './Inscripciones';
+import GestionCalificaciones from './GestionCalificaciones';
+import { INSTITUCION_AVATAR, getAvatarInfo, handleAvatarError } from '../../lib/avatarHelper';
 
 // Variantes de animación reutilizables
 const fadeUp = {
@@ -49,7 +46,7 @@ const staggerContainer = {
 const PantallaPrincipal = ({ onLogout, rol }) => {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [cursoSeleccionado, setCursoSeleccionado] = useState(null);
-  const [subSeccionActiva, setSubSeccionActiva] = useState(rol === 'cafetin' ? 'cafetin' : 'aula-virtual');
+  const [subSeccionActiva, setSubSeccionActiva] = useState((rol === 'profesor' || rol === 'teacher' || rol === 'admin') ? 'boletin' : 'aula-virtual');
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
   const [infoUsuario, setInfoUsuario] = useState({
     nombre: '',
@@ -58,6 +55,8 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
     email: ''
   });
 
+  const accesoRegistradoRef = useRef(false);
+
   const alternarMenu = () => setMenuAbierto(!menuAbierto);
   const cerrarMenu = () => setMenuAbierto(false);
 
@@ -65,14 +64,9 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
   useEffect(() => {
     const inicializarDashboard = async () => {
       // Usamos getSession para rapidez inicial, luego getUser para seguridad si es necesario
-      const { data: { session } } = await supabase.auth.getSession();
-      const user = session?.user;
-      
-      if (!user) {
-        onLogout();
-        return;
-      }
-
+      const { data: { user: verified } } = await supabase.auth.getUser();
+      if (!verified) { onLogout(); return; }
+      const user = verified;
       // Cargar Perfil
       const { data: profile } = await supabase
         .from('profiles')
@@ -80,20 +74,27 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
         .eq('id', user.id)
         .single();
       
+      if (!profile) { onLogout(); return; }
+      if (profile.role==='cafetin') { window.location.replace('/cafetin'); return; }
+      if (['admin','director','teacher','profesor'].includes(profile.role)) {
+        window.location.replace(['admin','director'].includes(profile.role)?'/admin':'/profesor');
+        return;
+      }
       if (profile) {
         setInfoUsuario({
           nombre: profile.full_name,
-          cargo: profile.role === 'cafetin' ? 'Personal de Cafetín' : `Estudiante • ${profile.grade || 'Grado no asignado'}`,
-          img: profile.avatar_url || '/gotica_perfil.png',
-          email: user.email,
+          cargo: `Estudiante • ${profile.grade || profile.grade_level || 'Grado no asignado'}`,
+          img: getAvatarInfo(profile.avatar_url).src,
+          avatar_url: profile.avatar_url,
+          email: profile.email || user.email,
           cedula: profile.id_card,
           telefono: profile.phone,
           id: user.id
         });
 
-        // Una vez que tenemos el perfil y usuario, cargamos las clases y suscripciones
+        // Una vez que tenemos el perfil y usuario, cargamos las clases
         fetchClases(user.id);
-        configurarRealtime(user.id, profile.role);
+
       }
     };
 
@@ -104,18 +105,14 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
   const fetchClases = async (userId) => {
     setLoadingClases(true);
     try {
-      const { data: enrollments } = await supabase
-        .from('subject_enrollments')
-        .select('class_id')
-        .eq('student_id', userId);
-      
-      const classIds = enrollments?.map(e => e.class_id) || [];
+      const esDocente = rol === 'profesor' || rol === 'teacher';
 
-      if (classIds.length > 0) {
+      if (esDocente) {
+        // SI ES DOCENTE: Buscamos las clases donde él es el profesor
         const { data, error } = await supabase
           .from('classes')
           .select('*, profiles(full_name)')
-          .in('id', classIds)
+          .eq('instructor_id', userId)
           .order('title');
         
         if (error) throw error;
@@ -125,9 +122,38 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
           titulo: c.title,
           instructor: c.profiles?.full_name || 'Sin docente',
           colorFondo: c.color_bg || 'bg-blue-200',
-          professor_id: c.professor_id
+          instructor_id: c.instructor_id
         }));
         setCursosEjemplo(transformed);
+      } else {
+        // SI ES ESTUDIANTE: Buscamos sus inscripciones
+        const { data: enrollments } = await supabase
+          .from('subject_enrollments')
+          .select('class_id')
+          .eq('student_id', userId);
+
+        const classIds = enrollments?.map(e => e.class_id) || [];
+
+        if (classIds.length > 0) {
+          const { data, error } = await supabase
+            .from('classes')
+            .select('*, profiles(full_name)')
+            .in('id', classIds)
+            .order('title');
+
+          if (error) throw error;
+
+          const transformed = (data || []).map(c => ({
+            id: c.id,
+            titulo: c.title,
+            title: c.title,
+            instructor: c.profiles?.full_name || 'Sin docente',
+            profiles: c.profiles,
+            colorFondo: c.color_bg || 'bg-blue-200',
+            instructor_id: c.instructor_id
+          }));
+          setCursosEjemplo(transformed);
+        }
       }
     } catch (error) {
       console.error("Error fetching classes:", error);
@@ -136,40 +162,21 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
     }
   };
 
-  // 3. SISTEMA DE NOTIFICACIONES REALTIME
-  const configurarRealtime = (userId, userRole) => {
-    if (userRole === 'cafetin') {
-      const orderChannel = supabase.channel('new-orders')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cafeteria_orders' }, payload => {
-          // Actualización manejada por componentes internos
-        })
-        .subscribe();
-      return () => supabase.removeChannel(orderChannel);
-    }
-
-    const notificationChannel = supabase.channel('user-notifications')
-      .on('postgres_changes', { 
-        event: 'INSERT', 
-        schema: 'public', 
-        table: 'notifications',
-        filter: `user_id=eq.${userId}`
-      }, payload => {
-        // Actualización manejada por Cabecera
-      })
-      .subscribe();
-    
-    return () => supabase.removeChannel(notificationChannel);
-  };
-
   const [cursosEjemplo, setCursosEjemplo] = useState([]);
   const [loadingClases, setLoadingClases] = useState(true);
 
-  // El fetch de clases ahora se maneja en inicializarDashboard para evitar peticiones getUser adicionales
-
   // Función para manejar el clic en una tarea (Calendario o Dropdown)
   const manejarIrATarea = (tarea) => {
-    // Buscamos el curso que coincida con la materia de la tarea
-    const curso = cursosEjemplo.find(c => c.titulo.toUpperCase().includes(tarea.materia.toUpperCase()) || tarea.materia.toUpperCase().includes(c.titulo.toUpperCase().split(' ')[0]));
+    if (!tarea) return;
+    // Priorizar coincidencia exacta por class_id; respaldo por nombre de materia
+    let curso = tarea.class_id ? cursosEjemplo.find(c => c.id === tarea.class_id) : null;
+    if (!curso && tarea.materia) {
+      const matUpper = tarea.materia.toUpperCase();
+      curso = cursosEjemplo.find(c =>
+        c.titulo?.toUpperCase().includes(matUpper) ||
+        matUpper.includes(c.titulo?.toUpperCase().split(' ')[0])
+      );
+    }
     if (curso) {
       setCursoSeleccionado(curso);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -230,30 +237,115 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
                   <VlogEscolar rol={rol} />
                 ) : (subSeccionActiva === 'finanzas' && rol !== 'profesor') ? (
                   <FinanzasEstudiante />
-                ) : (subSeccionActiva === 'cafetin') ? (
-                  (rol === 'cafetin' || rol === 'admin') ? <InventarioCafetin isDarkMode={false} /> : <CafetinEstudiante />
-                ) : (subSeccionActiva === 'pedidos' && rol === 'cafetin') ? (
-                  <BandejaPedidos isDarkMode={false} />
-                ) : (subSeccionActiva === 'ventas' && rol === 'cafetin') ? (
-                  <RegistroVentas />
                 ) : (subSeccionActiva === 'solicitudes' && rol === 'admin') ? (
                   <SolicitudesAdmin />
                 ) : (subSeccionActiva === 'bienestar' && rol !== 'profesor') ? (
                   <BuzonBienestar />
                 ) : subSeccionActiva === 'boletin' ? (
-                  <BoletinDigital />
+                  (rol === 'profesor' || rol === 'teacher' || rol === 'admin') ? (
+                    <GestionCalificaciones rol={rol} isDarkMode={false} />
+                  ) : (
+                    <BoletinDigital />
+                  )
                 ) : subSeccionActiva === 'inscripciones' ? (
                   <Inscripciones />
                 ) : subSeccionActiva === 'perfil' ? (
                   <GestionPerfil 
                     infoUsuario={infoUsuario} 
                     rol={rol}
-                    alActualizar={(nuevosDatos) => setInfoUsuario(prev => ({ ...prev, ...nuevosDatos }))} 
+                    onVolver={() => setSubSeccionActiva('aula-virtual')}
+                    alActualizar={(nuevosDatos) => setInfoUsuario(prev => ({
+                      ...prev,
+                      nombre: nuevosDatos.full_name || nuevosDatos.nombre || prev.nombre,
+                      img: getAvatarInfo(nuevosDatos.avatar_url ?? nuevosDatos.img).src,
+                      avatar_url: nuevosDatos.avatar_url ?? null,
+                      email: nuevosDatos.email || prev.email,
+                      cedula: nuevosDatos.cedula ?? prev.cedula,
+                      telefono: nuevosDatos.telefono ?? prev.telefono,
+                    }))}
                   />
-                ) : subSeccionActiva === 'aula-virtual' ? (
+                ) : (subSeccionActiva === 'aula-virtual' || subSeccionActiva === 'aula') ? (
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                     {/* COLUMNA IZQUIERDA: CLASES (9/12) - MÁS ESPACIO */}
                     <div className="lg:col-span-9 space-y-8">
+
+                      {/* BANNER DE BIENVENIDA PREMIUM AL ESTUDIANTE */}
+                      <Motion.div
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="relative overflow-hidden rounded-[2.5rem] p-8 md:p-10 border border-white/20 shadow-2xl bg-gradient-to-r from-vinotinto-900 via-slate-900 to-rose-950 text-white"
+                      >
+                        {/* Adornos de fondo con brillos y desenfoque */}
+                        <div className="absolute top-0 right-0 w-80 h-80 bg-gold/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+                        <div className="absolute bottom-0 left-10 w-60 h-60 bg-vinotinto/20 rounded-full blur-[80px] translate-y-1/3 pointer-events-none"></div>
+
+                        <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-8">
+                          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
+                            {(() => {
+                              const studentAvatar = getAvatarInfo(infoUsuario.avatar_url || infoUsuario.img);
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => setSubSeccionActiva('perfil')}
+                                  title="Ir a Mi Perfil"
+                                  className="relative group shrink-0"
+                                >
+                                  <div className="w-20 h-20 md:w-24 md:h-24 rounded-full overflow-hidden border-4 border-gold/80 bg-white shadow-2xl group-hover:scale-105 transition-transform">
+                                    <img
+                                      src={studentAvatar.src}
+                                      alt={infoUsuario.nombre || 'Estudiante'}
+                                      onError={handleAvatarError}
+                                      className={`w-full h-full ${studentAvatar.imgClass}`}
+                                    />
+                                  </div>
+                                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-gold text-vinotinto-950 text-[8px] font-black uppercase tracking-widest shadow-md opacity-95 group-hover:opacity-100">
+                                    Mi Perfil
+                                  </span>
+                                </button>
+                              );
+                            })()}
+                            <div className="space-y-3">
+                              <div className="flex items-center gap-3">
+                                <span className="bg-gold/20 text-gold px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gold/30 flex items-center gap-1.5 animate-pulse">
+                                  <Sparkles className="w-3 h-3 text-gold" /> Aula Virtual Estudiante
+                                </span>
+                              </div>
+                              <h1 className="text-3xl md:text-5xl font-display font-black tracking-tighter uppercase italic leading-none">
+                                ¡Bienvenido, <span className="bg-gradient-to-r from-gold via-yellow-200 to-white bg-clip-text text-transparent">{infoUsuario.nombre || 'Estudiante'}</span>! ✨
+                              </h1>
+                              <p className="text-sm text-slate-300 max-w-xl font-medium tracking-wide">
+                                Es un excelente día para aprender algo nuevo. Tu aula virtual se encuentra lista y configurada para tu jornada de hoy.
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Estadísticas rápidas / Atajos */}
+                          <div className="flex flex-wrap gap-4 self-start xl:self-end">
+                            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-4 border border-white/10 flex items-center gap-3.5 hover:bg-white/10 transition-colors">
+                              <div className="w-10 h-10 rounded-xl bg-gold/20 flex items-center justify-center text-gold">
+                                <BookOpen className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <span className="block text-[10px] font-black uppercase text-slate-400 tracking-wider">Materias</span>
+                                <span className="text-lg font-black tracking-tighter">{cursosEjemplo.length} Inscritas</span>
+                              </div>
+                            </div>
+
+                            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-4 border border-white/10 flex items-center gap-3.5 hover:bg-white/10 transition-colors">
+                              <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center text-blue-300">
+                                <Clock className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <span className="block text-[10px] font-black uppercase text-slate-400 tracking-wider">Fecha de Hoy</span>
+                                <span className="text-xs font-black uppercase tracking-wider italic text-blue-200">
+                                  {new Date().toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </Motion.div>
+
                       <div id="seccion-clases" className="scroll-mt-24">
                         <Motion.div variants={fadeUp} custom={1} className="flex justify-between items-end mb-8 pb-4 border-b-2 border-vinotinto-800/20">
                           <div>
@@ -280,7 +372,26 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
                                 title={curso.titulo}
                                 instructor={curso.instructor}
                                 imageColor={curso.colorFondo}
-                                alHacerClic={() => setCursoSeleccionado(curso)}
+                                alHacerClic={async () => {
+                                  setCursoSeleccionado(curso);
+                                  try {
+                                    if (rol === 'student' || rol === 'estudiante' || !rol || rol === 'user') {
+                                      const { data: { user } } = await supabase.auth.getUser();
+                                      if (user) {
+                                        await supabase.from('classroom_reports').insert({
+                                          student_id: user.id,
+                                          class_id: curso.id,
+                                          issue_type: 'Acceso Aula',
+                                          item_title: curso.titulo,
+                                          description: 'Ingreso al aula virtual',
+                                          status: 'resolved'
+                                        });
+                                      }
+                                    }
+                                  } catch (err) {
+                                    console.error("Error al registrar acceso a aula:", err);
+                                  }
+                                }}
                               />
                             </Motion.div>
                           ))}
@@ -308,6 +419,7 @@ const PantallaPrincipal = ({ onLogout, rol }) => {
                 <VistaInteriorClase 
                   curso={cursoSeleccionado} 
                   volver={() => setCursoSeleccionado(null)} 
+                  rol={rol}
                 />
               </div>
             )}

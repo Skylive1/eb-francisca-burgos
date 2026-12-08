@@ -22,6 +22,7 @@ const ModalBuzonReportes = ({ isOpen, onClose, isDarkMode, claseId }) => {
         .from('classroom_reports')
         .select('*')
         .eq('class_id', claseId)
+        .neq('issue_type', 'Acceso Aula')
         .order('created_at', { ascending: false });
 
       if (reportsError) {
@@ -155,7 +156,7 @@ const ModalBuzonReportes = ({ isOpen, onClose, isDarkMode, claseId }) => {
                             Actividad: {report.item_title}
                           </h4>
                           <p className="text-sm font-bold text-slate-500 flex items-center gap-2 italic">
-                            <User size={14} className="text-slate-400" /> {report.profiles?.full_name || 'Alumno'}
+                            <User size={14} className="text-slate-400" /> {report.studentName || report.profiles?.full_name || 'Alumno'}
                           </p>
                           {report.description && (
                             <div className={`mt-4 p-4 rounded-2xl text-sm italic font-medium ${isDarkMode ? 'bg-slate-900/50 text-slate-400' : 'bg-slate-50 text-slate-600 border border-slate-100'}`}>

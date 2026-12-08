@@ -104,8 +104,8 @@ const Home = ({ isScrolled, showIntro }: { isScrolled: boolean; showIntro: boole
             >
 
             <h2 className="text-5xl lg:text-7xl xl:text-8xl font-display font-black mb-6 leading-[0.95] tracking-tighter text-white drop-shadow-2xl">
-              Forjando <span className="text-gold italic block md:inline">Líderes</span> <br />
-              en <span className="relative inline-block">
+              Forjando <span className="text-gold italic block md:inline">Líderes</span> <br className="hidden md:inline" />
+              <span className="inline-block whitespace-nowrap">en <span className="relative inline-block">
                 Excelencia
                 <motion.span
                   initial={showIntro ? { width: 0 } : { width: "100%" }}
@@ -113,7 +113,7 @@ const Home = ({ isScrolled, showIntro }: { isScrolled: boolean; showIntro: boole
                   transition={{ delay: showIntro ? 4.2 : 1, duration: 1, ease: "circOut" }}
                   className="absolute -bottom-2 left-0 h-4 bg-gold/20 -z-10 blur-[1px]"
                 ></motion.span>
-              </span>
+              </span></span>
             </h2>
 
             <p className="text-xl text-white/60 mb-8 max-w-xl font-medium leading-relaxed drop-shadow-md">
@@ -169,8 +169,8 @@ const Home = ({ isScrolled, showIntro }: { isScrolled: boolean; showIntro: boole
               >
                 Crónicas de la Institución
               </motion.span>
-              <h3 className="text-5xl md:text-7xl font-display font-black text-slate-900 leading-none tracking-tighter italic">
-                Últimas <span className="text-vinotinto underline decoration-gold/30 underline-offset-8">Noticias</span>
+              <h3 className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-display font-black text-slate-900 leading-none tracking-tight italic whitespace-nowrap flex items-center gap-3">
+                <span>Eventos y</span> <span className="text-vinotinto underline decoration-gold/30 underline-offset-8">Novedades</span>
               </h3>
             </div>
           </div>

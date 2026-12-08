@@ -16,7 +16,7 @@ import {
   Bot
 } from 'lucide-react';
 
-import Groq from "groq-sdk";
+import { geminiService } from '../../lib/geminiService';
 import { supabase } from '../../lib/supabaseClient';
 
 const BuzonBienestar = () => {
@@ -33,56 +33,21 @@ const BuzonBienestar = () => {
   const [estaEscribiendo, setEstaEscribiendo] = useState(false);
   const scrollRef = useRef(null);
 
-  // Inicializar Groq
-  const groq = new Groq({
-    apiKey: import.meta.env.VITE_GROQ_API_KEY,
-    dangerouslyAllowBrowser: true // Solo para propósitos de desarrollo/demo
-  });
-
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [mensajes, estaEscribiendo]);
 
-  // Generación de respuesta Real con Llama 3.3 (Groq)
+  // Generación de respuesta Real con Google Gemini (Interactions API)
   const generarRespuestaIA = async (mensajeUsuario) => {
     setEstaEscribiendo(true);
     
     try {
-      const chatCompletion = await groq.chat.completions.create({
-        messages: [
-          {
-            role: "system",
-            content: `Actúa como un Asistente de Apoyo Psicológico y Convivencia para el Colegio. Tu función es recibir mensajes del 'Buzón de Bienestar' y responder de forma empática, segura y profesional.
-            
-            Tus reglas de oro son:
-            1. Validación Emocional: Siempre comienza validando los sentimientos del estudiante.
-            2. Detección de Riesgo: Si el mensaje contiene indicios de violencia física, acoso (bullying) grave o pensamientos de autolesión, tu respuesta debe ser breve y asegurar que un especialista humano intervendrá de inmediato.
-            3. Confidencialidad: Recuérdale al estudiante que este es un canal seguro. Si eligió el modo anónimo, asegúrale que su identidad está protegida.
-            4. No Diagnosticar: No des diagnósticos médicos. Da consejos de respiración, calma o escucha activa, y motiva siempre a hablar con el orientador del plantel.
-            5. Tono: Usa un lenguaje cercano (tú), pero mantén la autoridad moral de un mentor académico.
-            
-            Estructura de respuesta esperada:
-            1. Saludo cálido.
-            2. Reflexión breve sobre lo que el estudiante escribió.
-            3. Un pequeño consejo de bienestar o paso a seguir.
-            4. Cierre recordando que el equipo de psicología ya tiene el reporte.`
-          },
-          {
-            role: "user",
-            content: mensajeUsuario
-          }
-        ],
-        model: "llama-3.3-70b-versatile",
-        temperature: 0.7,
-        max_tokens: 500,
-      });
-
-      const respuesta = chatCompletion.choices[0]?.message?.content || "Lo siento, tuve un problema al procesar tu mensaje. Por favor, intenta de nuevo.";
+      const respuesta = await geminiService.getWellnessResponse(mensajeUsuario, mensajes);
       setMensajes(prev => [...prev, { id: Date.now(), remitente: 'ai', texto: respuesta, tiempo: 'Hace un momento' }]);
     } catch (error) {
-      console.error("Error con Groq:", error);
+      console.error("Error con Gemini:", error);
       setMensajes(prev => [...prev, { id: Date.now(), remitente: 'ai', texto: "Hola. Parece que tengo problemas técnicos para responderte ahora, pero no te preocupes, el equipo de psicología ya ha recibido tu mensaje y se pondrá en contacto contigo pronto.", tiempo: 'Ahora' }]);
     } finally {
       setEstaEscribiendo(false);
@@ -104,22 +69,21 @@ const BuzonBienestar = () => {
     // 2. GUARDAR EN BASE DE DATOS PARA EL ADMIN
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      console.log("🔍 Usuario autenticado:", user?.id);
+
       if (user) {
-        const { data: insertData, error: insertError } = await supabase.from('wellness_reports').insert({
+        const { error: insertError } = await supabase.from('wellness_reports').insert({
           student_id: user.id,
           topic: textoParaIA.length > 50 ? textoParaIA.substring(0, 47) + '...' : textoParaIA,
           message: textoParaIA,
           is_anonymous: esAnon,
           priority: 'normal',
           status: 'pending'
-        }).select();
+        });
         
         if (insertError) {
           console.error("❌ ERROR guardando reporte:", insertError.message, insertError.details, insertError.hint);
           alert("⚠️ No se pudo guardar el reporte: " + insertError.message);
-        } else {
-          console.log("✅ Reporte guardado exitosamente:", insertData);
+
         }
       } else {
         console.warn("⚠️ No hay usuario autenticado - el reporte NO se guardó");

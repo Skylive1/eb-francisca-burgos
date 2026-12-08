@@ -39,7 +39,7 @@ const CentroNotificaciones = ({ user, rol, alCerrar, alNavegar }) => {
     try {
       const { data, error } = await supabase
         .from('notifications')
-        .select('*')
+        .select('id, title, message, read, created_at, type, link')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(10);

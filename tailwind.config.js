@@ -7,7 +7,10 @@ module.exports = {
     extend: {
       fontFamily: {
         sans: ['Inter', 'sans-serif'],
-        display: ['Outfit', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'sans-serif'],
+        academic: ['Cinzel', 'serif'],
+        modern: ['Urbanist', 'sans-serif'],
+        authoritative: ['Montserrat', 'sans-serif'],
       },
       colors: {
         'vinotinto': {

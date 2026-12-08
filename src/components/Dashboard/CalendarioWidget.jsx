@@ -26,7 +26,7 @@ const CalendarioWidget = ({ onSelectTarea, usuario }) => {
         if (classIds.length > 0) {
           const { data } = await supabase
             .from('tasks')
-            .select('*')
+            .select('*, classes(title)')
             .in('class_id', classIds)
             .gte('due_date', firstDay)
             .lte('due_date', lastDay);
@@ -85,7 +85,7 @@ const CalendarioWidget = ({ onSelectTarea, usuario }) => {
       tipo = 'actual';
     }
     
-    dias.push({ num: i, tipo, tareas: tareasDelDia.map(t => ({ ...t, titulo: t.title })) });
+    dias.push({ num: i, tipo, tareas: tareasDelDia.map(t => ({ ...t, titulo: t.title, materia: t.classes?.title || '' })) });
   }
 
   return (

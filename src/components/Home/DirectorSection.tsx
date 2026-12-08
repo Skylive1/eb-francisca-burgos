@@ -9,7 +9,7 @@ const DirectorSection = () => (
       <motion.div initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} className="w-full lg:w-1/2">
         <div className="relative group perspective-1000">
           <div className="absolute -inset-4 bg-gradient-to-tr from-vinotinto/20 to-gold/20 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity rounded-[3rem]"></div>
-          <img src={DIRECTOR_CARD_IMG} alt="Edgar Delmoral - Institución" className="w-full h-auto rounded-[2.5rem] shadow-[0_30px_70px_-15px_rgba(0,0,0,0.3)] border border-white/20 transition-all duration-700 block" />
+          <img src={DIRECTOR_CARD_IMG} alt="Edgar Delmoral - Institución" loading="lazy" decoding="async" className="w-full h-auto rounded-[2.5rem] shadow-[0_30px_70px_-15px_rgba(0,0,0,0.3)] border border-white/20 transition-all duration-700 block" />
         </div>
       </motion.div>
       <div className="w-full lg:w-1/2 space-y-10">

@@ -13,7 +13,6 @@ import {
   Trophy,
   Bot,
   CreditCard,
-  Utensils,
   Inbox,
   Heart,
   GraduationCap,
@@ -27,6 +26,7 @@ import {
   Moon
 } from 'lucide-react';
 import { useGamification } from '../../hooks/useGamification';
+import { getAvatarInfo, handleAvatarError } from '../../lib/avatarHelper';
 
 const SidebarDashboard = ({ 
   isOpen, onClose, activa, alCambiar, onLogout, 
@@ -35,10 +35,10 @@ const SidebarDashboard = ({
 }) => {
   const { info } = useGamification();
   const [academiaAbierta, setAcademiaAbierta] = React.useState(false);
-  const [qrAccessAbierto, setQrAccessAbierto] = React.useState(false);
-  const esProfesor = rol === 'profesor';
+
+
+   const esProfesor = rol === 'profesor' || rol === 'teacher';
   const esAdmin = rol === 'admin';
-  const esCafetin = rol === 'cafetin';
   
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutGrid className="w-6 h-6" />, soloAdmin: true },
@@ -46,16 +46,14 @@ const SidebarDashboard = ({
     { id: 'aula', label: 'Aula Virtual', icon: <LayoutGrid className="w-6 h-6" />, soloEstudiante: true, soloProfesor: true },
     { id: 'clases', label: 'Materias', icon: <GraduationCap className="w-6 h-6" />, soloAdmin: true },
     { id: 'usuarios', label: 'Usuarios', icon: <User className="w-6 h-6" />, soloAdmin: true },
-    { id: 'cafetin', label: rol === 'cafetin' ? 'Gestionar Cafetín' : 'Cafetín', icon: <Utensils className="w-6 h-6" /> },
     { id: 'bienestar', label: esAdmin ? 'Gestión Bienestar' : 'Bienestar', icon: <Heart className="w-6 h-6" /> },
     { id: 'aula-virtual', label: 'Mis Clases', icon: <LayoutGrid className="w-6 h-6" />, soloEstudiante: true },
-    { id: 'ventas', label: 'Registro de Ventas', icon: <ClipboardList className="w-6 h-6" />, soloCafetin: true },
+    { id: 'finanzas', label: 'Finanzas', icon: <CreditCard className="w-6 h-6" /> },
   ]
 .filter(item => {
-    if (esAdmin) return item.soloAdmin || (!item.soloEstudiante && !item.soloProfesor) || item.id === 'cafetin';
-    if (esCafetin) return item.id === 'cafetin' || item.id === 'ventas';
-    if (esProfesor) return item.id === 'aula' || item.id === 'vlog' || item.id === 'cafetin';
-    return !item.soloAdmin && !item.soloProfesor && !item.soloCafetin;
+    if (esAdmin) return item.soloAdmin || (!item.soloEstudiante && !item.soloProfesor);
+    if (esProfesor) return item.id === 'aula' || item.id === 'vlog';
+    return !item.soloAdmin && !item.soloProfesor;
   });
 
   return (
@@ -91,38 +89,55 @@ const SidebarDashboard = ({
             <div className="pt-8"></div>
 
             {/* ── SECCIÓN PERFIL ── */}
-            <div className="mx-6 mb-8 p-6 bg-gradient-to-br from-vinotinto-800 to-vinotinto-950 rounded-[2.5rem] text-white shadow-2xl relative overflow-hidden group">
-              <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-125 transition-transform duration-700">
-                 <User className="w-16 h-16" />
-              </div>
-              <div className="relative z-10 flex flex-col items-center text-center">
-                <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-md border-2 border-white/30 p-1 mb-4 shadow-2xl">
-                   <img src={infoUsuario?.img || '/Fondo-Nuevo.png'} alt="Perfil" className="w-full h-full object-cover rounded-full shadow-inner bg-white/5" />
-                </div>
-                <h4 className="text-sm font-black uppercase tracking-tight italic leading-none truncate w-full">{infoUsuario?.nombre || 'Usuario'}</h4>
-                <p className="text-[9px] font-bold text-slate-300/80 uppercase tracking-widest mt-2 px-4 py-1 bg-white/10 rounded-full">
-                  {infoUsuario?.cargo || 'Estudiante'}
-                </p>
-                
-                {(rol === 'student' || rol === 'estudiante') && (
-                  <div className="w-full mt-5 space-y-2">
-                    <div className="flex justify-between items-end px-1">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-gold flex items-center gap-1">
-                        <Trophy className="w-2.5 h-2.5" /> NV. {info.level}
-                      </span>
-                      <span className="text-[8px] font-bold text-white/60">{Math.floor(info.xpInLevel)} / {info.nextThreshold} XP</span>
-                    </div>
-                    <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden border border-white/5 p-0.5">
-                      <Motion.div 
-                        initial={{ width: 0 }}
-                        animate={{ width: `${info.progress}%` }}
-                        className="h-full bg-gradient-to-r from-gold via-yellow-400 to-gold rounded-full"
-                      />
-                    </div>
+            {(() => {
+              const avatarInfo = getAvatarInfo(infoUsuario?.img || infoUsuario?.avatar_url);
+              return (
+                <button
+                  type="button"
+                  onClick={() => { alCambiar('perfil'); onClose(); }}
+                  className="mx-6 mb-8 p-6 bg-gradient-to-br from-vinotinto-800 to-vinotinto-950 rounded-[2.5rem] text-white shadow-2xl relative overflow-hidden group text-center w-[calc(100%-3rem)] hover:brightness-110 transition-all cursor-pointer"
+                >
+                  <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-125 transition-transform duration-700">
+                     <User className="w-16 h-16" />
                   </div>
-                )}
-              </div>
-            </div>
+                  <div className="relative z-10 flex flex-col items-center text-center">
+                    <div className="w-20 h-20 rounded-full bg-white border-2 border-gold/70 overflow-hidden mb-4 shadow-2xl group-hover:scale-105 transition-transform">
+                       <img
+                         src={avatarInfo.src}
+                         alt={infoUsuario?.nombre || 'Perfil'}
+                         onError={handleAvatarError}
+                         className={`w-full h-full ${avatarInfo.imgClass}`}
+                       />
+                    </div>
+                    <h4 className="text-sm font-black uppercase tracking-tight italic leading-none truncate w-full">{infoUsuario?.nombre || 'Usuario'}</h4>
+                    <p className="text-[9px] font-bold text-slate-300/80 uppercase tracking-widest mt-2 px-4 py-1 bg-white/10 rounded-full">
+                      {infoUsuario?.cargo || 'Estudiante'}
+                    </p>
+                    <span className="mt-2 text-[9px] font-black uppercase tracking-widest text-gold/90 group-hover:underline">
+                      Ver mi perfil →
+                    </span>
+
+                    {(rol === 'student' || rol === 'estudiante') && (
+                      <div className="w-full mt-4 space-y-2">
+                        <div className="flex justify-between items-end px-1">
+                          <span className="text-[9px] font-black uppercase tracking-widest text-gold flex items-center gap-1">
+                            <Trophy className="w-2.5 h-2.5" /> NV. {info.level}
+                          </span>
+                          <span className="text-[8px] font-bold text-white/60">{Math.floor(info.xpInLevel)} / {info.nextThreshold} XP</span>
+                        </div>
+                        <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden border border-white/5 p-0.5">
+                          <Motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${info.progress}%` }}
+                            className="h-full bg-gradient-to-r from-gold via-yellow-400 to-gold rounded-full"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })()}
 
             {/* ── NAVEGACIÓN ── */}
             <nav className="flex-1 px-6 space-y-3 overflow-y-auto custom-scrollbar">
@@ -150,8 +165,7 @@ const SidebarDashboard = ({
               ))}
 
               {/* SECCIÓN ACADEMIA CON SUBMENÚ */}
-              {!esCafetin && (
-                <div className="space-y-2">
+              <div className="space-y-2">
                 <button
                   onClick={() => setAcademiaAbierta(!academiaAbierta)}
                   className={`
@@ -161,29 +175,24 @@ const SidebarDashboard = ({
                 >
                   <div className="flex items-center gap-5">
                     <GraduationCap className={`w-6 h-6 transition-transform duration-300 ${academiaAbierta ? 'scale-110' : 'group-hover:scale-110'}`} />
-                    <span className="text-base font-black uppercase tracking-tight italic">Academia</span>
+                    <span className="text-sm font-black uppercase tracking-widest">Academia</span>
                   </div>
-                  <ChevronDown className={`w-5 h-5 transition-transform duration-300 ${academiaAbierta ? 'rotate-180' : ''}`} />
+                  <ChevronRight className={`w-4 h-4 transition-transform duration-300 ${academiaAbierta ? 'rotate-90 text-vinotinto-800' : 'opacity-40'}`} />
                 </button>
 
                 <AnimatePresence>
                   {academiaAbierta && (
                     <Motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      className="overflow-hidden pl-6 space-y-2"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="pl-6 space-y-1 overflow-hidden"
                     >
                       {[
-                        { id: 'boletin', label: 'Calificaciones', icon: <FileText className="w-5 h-5" /> },
-                        { id: 'inscripciones', label: 'Inscripciones', icon: <ClipboardList className="w-5 h-5" />, soloAdmin: true },
-                        { id: 'noticias', label: 'Noticias/Blog', icon: <FileText className="w-5 h-5" />, soloAdmin: true }
-                      ].filter(sub => {
-                        if (sub === false) return false;
-                        if (esAdmin) return sub.id !== 'finanzas';
-                        if (esProfesor) return sub.id === 'boletin';
-                        return !sub.soloAdmin;
-                      }).map((sub) => (
+                        { id: 'actividades', label: 'Asignaturas & Tareas', icon: <BookOpen className="w-4 h-4" /> },
+                        { id: 'calendario', label: 'Calendario Escolar', icon: <Calendar className="w-4 h-4" /> },
+                        { id: 'boletin', label: 'Boletín Digital', icon: <FileText className="w-4 h-4" /> },
+                      ].map((sub) => (
                         <button
                           key={sub.id}
                           onClick={() => { alCambiar(sub.id); onClose(); }}
@@ -202,78 +211,25 @@ const SidebarDashboard = ({
                   )}
                 </AnimatePresence>
               </div>
-              )}
 
-              {/* SECCIÓN QR ACCESS - NUEVA */}
-              {esAdmin && (
-                <div className="space-y-2">
-                  <button
-                    onClick={() => setQrAccessAbierto(!qrAccessAbierto)}
-                    className={`
-                      w-full flex items-center justify-between p-5 rounded-[1.8rem] transition-all duration-300 group
-                      ${qrAccessAbierto ? 'bg-indigo-50 text-indigo-900' : 'text-gray-500 hover:bg-indigo-50 hover:text-indigo-900'}
-                    `}
-                  >
-                    <div className="flex items-center gap-5">
-                      <Shield className={`w-6 h-6 transition-transform duration-300 ${qrAccessAbierto ? 'scale-110' : 'group-hover:scale-110'}`} />
-                      <span className="text-base font-black uppercase tracking-tight italic">QR Access</span>
-                    </div>
-                    <ChevronDown className={`w-5 h-5 transition-transform duration-300 ${qrAccessAbierto ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  <AnimatePresence>
-                    {qrAccessAbierto && (
-                      <Motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        className="overflow-hidden pl-6 space-y-2"
-                      >
-                        {[
-                          { id: 'qr-generar', label: 'Generar Carnets', icon: <CreditCard className="w-5 h-5" /> },
-                          { id: 'qr-historial', label: 'Historial', icon: <Calendar className="w-5 h-5" /> },
-                          { id: 'qr-notificaciones', label: 'Notificaciones', icon: <Bell className="w-5 h-5" /> }
-                        ].map((sub) => (
-                          <button
-                            key={sub.id}
-                            onClick={() => { alCambiar(sub.id); onClose(); }}
-                            className={`
-                              w-full flex items-center gap-5 p-4 rounded-2xl transition-all duration-300 group
-                              ${activa === sub.id 
-                                ? 'text-indigo-800 bg-indigo-100/50' 
-                                : 'text-gray-400 hover:text-indigo-600 hover:bg-gray-50'}
-                            `}
-                          >
-                            <span className="transition-transform group-hover:scale-110">{sub.icon}</span>
-                            <span className="text-xs font-black uppercase tracking-widest">{sub.label}</span>
-                          </button>
-                        ))}
-                      </Motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              )}
-
-              {/* BOTÓN RETOS IA - OCULTO SEGÚN REQUERIMIENTO */}
-              {/* 
+              {/* BOTÓN RETOS IA */}
               {esProfesor && (
                 <button
                   onClick={() => { alCambiar('retos'); onClose(); }}
                   className={`
                     w-full flex items-center justify-between p-4 rounded-2xl transition-all duration-300 group
                     ${activa === 'retos' 
-                      ? 'bg-gradient-to-r from-gold-500 to-gold-600 text-white shadow-lg shadow-gold-100' 
-                      : 'text-gold-700 bg-gold-50 hover:bg-gold-100 border border-gold-200'}
+                      ? 'bg-gradient-to-r from-vinotinto-800 to-vinotinto-950 text-white shadow-lg'
+                      : 'text-vinotinto-800 bg-vinotinto-50 hover:bg-vinotinto-100 border border-vinotinto-200'}
                   `}
                 >
                   <div className="flex items-center gap-4">
                     <Bot className={`w-5 h-5 transition-transform duration-300 ${activa === 'retos' ? 'scale-110' : 'group-hover:scale-110'}`} />
-                    <span className="text-xs font-black uppercase tracking-widest">Retos Flash</span>
+                    <span className="text-xs font-black uppercase tracking-widest">Generador Retos IA</span>
                   </div>
                   {activa === 'retos' && <ChevronRight className="w-4 h-4 opacity-50" />}
                 </button>
               )}
-              */}
 
               <div className="pt-8 space-y-2">
                 <p className="px-4 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4">Sistema</p>

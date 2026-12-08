@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MapPin, Phone, ArrowRight, Menu, X, ChevronDown, BookOpen, FileText, ChevronRight } from 'lucide-react';
-import escudoLogo from '../../escudo.png';
+import escudoLogo from '../../escudo.webp';
 
 const LOGO_URL = escudoLogo;
 

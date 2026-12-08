@@ -13,7 +13,23 @@ root.render(
   </React.StrictMode>
 );
 
-// If you want to start measuring performance in your app, pass a function
-// to log results (for example: reportWebVitals(console.log))
-// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
-reportWebVitals();
+// Register Service Worker for PWA & Offline Support
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').then(
+      (registration) => {
+        console.log('PWA ServiceWorker registrado con éxito:', registration.scope);
+      },
+      (err) => {
+        console.warn('PWA ServiceWorker falló en el registro:', err);
+      }
+    );
+  });
+}
+
+// Medidor de Web Vitals de rendimiento en tiempo real
+reportWebVitals((metric) => {
+  if (import.meta.env.DEV) {
+    console.log('[Web Vitals]', metric.name, metric.value);
+  }
+});

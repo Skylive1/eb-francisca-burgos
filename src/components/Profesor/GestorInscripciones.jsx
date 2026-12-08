@@ -1,3 +1,4 @@
+import { openPrivate } from '../../lib/supabaseClient';
 import React, { useState, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -105,44 +106,62 @@ const GestorInscripciones = ({ isDarkMode }) => {
 
   return (
     <div className="space-y-8 pb-20">
+      {/* HEADER BANNER */}
+      <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
+        <div>
+          <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
+            Proceso de Admisión
+          </span>
+          <h2 className={`text-3xl font-display font-black tracking-tight uppercase italic mt-1 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+            Gestión de Solicitudes de Inscripción
+          </h2>
+        </div>
+      </div>
       
       {/* STATS CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Total', value: stats.total, icon: <Users size={22} />, color: 'from-vinotinto-800 to-vinotinto-900', shadow: 'shadow-vinotinto-500/20' },
-          { label: 'Pendientes', value: stats.pending, icon: <Clock size={22} />, color: 'from-amber-500 to-orange-500', shadow: 'shadow-amber-500/20' },
-          { label: 'Aprobados', value: stats.approved, icon: <CheckCircle2 size={22} />, color: 'from-emerald-500 to-green-600', shadow: 'shadow-emerald-500/20' },
-          { label: 'Rechazados', value: stats.rejected, icon: <XCircle size={22} />, color: 'from-red-500 to-rose-600', shadow: 'shadow-red-500/20' },
+          { label: 'Total Solicitudes', value: stats.total, icon: <Users size={20} /> },
+          { label: 'Pendientes', value: stats.pending, icon: <Clock size={20} /> },
+          { label: 'Aprobados', value: stats.approved, icon: <CheckCircle2 size={20} /> },
+          { label: 'Rechazados', value: stats.rejected, icon: <XCircle size={20} /> },
         ].map((stat, i) => (
           <Motion.div
             key={stat.label}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.08 }}
-            className={`p-6 rounded-[2rem] border relative overflow-hidden group ${isDarkMode ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-100 shadow-xl'} ${stat.shadow}`}
+            className={`p-6 rounded-[2.2rem] border relative overflow-hidden group shadow-xl transition-colors ${
+              isDarkMode ? 'bg-[#0d0e12] border-white/10' : 'bg-white border-slate-100'
+            }`}
           >
-            <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl ${stat.color} opacity-5 rounded-full blur-2xl -translate-y-1/2 translate-x-1/4 group-hover:opacity-10 transition-opacity`}></div>
-            <div className="relative z-10">
-              <div className={`w-10 h-10 bg-gradient-to-br ${stat.color} rounded-xl flex items-center justify-center text-white mb-4 shadow-lg group-hover:scale-110 transition-transform`}>
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-1">{stat.label}</p>
+                <p className={`text-3xl font-display font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{stat.value}</p>
+              </div>
+              <div className="w-10 h-10 rounded-2xl bg-vinotinto-800/15 text-vinotinto-800 flex items-center justify-center font-black">
                 {stat.icon}
               </div>
-              <p className={`text-3xl font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{stat.value}</p>
-              <p className="text-[9px] font-black text-gray-500 uppercase tracking-[0.15em] mt-1">{stat.label}</p>
             </div>
           </Motion.div>
         ))}
       </div>
 
       {/* SEARCH & FILTERS */}
-      <div className="flex flex-col md:flex-row gap-4 items-center">
-        <div className="relative flex-1 w-full">
-          <Search className={`absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 ${isDarkMode ? 'text-slate-600' : 'text-slate-400'}`} />
+      <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
+        <div className="relative w-full md:w-96">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
           <input 
             type="text" 
             placeholder="Buscar por nombre o cédula..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className={`w-full pl-14 pr-6 py-4 rounded-2xl border-2 text-sm font-bold outline-none transition-all focus:border-vinotinto-500 ${isDarkMode ? 'bg-slate-900 border-slate-800 text-white placeholder:text-slate-600' : 'bg-white border-slate-100 text-slate-900 placeholder:text-slate-400'}`}
+            className={`w-full rounded-full pl-11 pr-4 py-2.5 text-xs font-bold border outline-none transition-all ${
+              isDarkMode
+                ? 'bg-white/5 border-white/10 text-white focus:border-gold'
+                : 'bg-white border-gray-200 text-slate-900 shadow-sm focus:border-vinotinto-800'
+            }`}
           />
         </div>
         <div className="flex gap-2 overflow-x-auto w-full md:w-auto">
@@ -358,7 +377,7 @@ const GestorInscripciones = ({ isDarkMode }) => {
                     ].map((doc, idx) => (
                       <a 
                         key={idx}
-                        href={doc.url}
+                        href="#" onClick={e=>openPrivate(e,'enrollments',doc.url)}
                         target="_blank"
                         rel="noreferrer"
                         className={`p-5 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-3 group transition-all ${

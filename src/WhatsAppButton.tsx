@@ -24,7 +24,24 @@ const WhatsAppButton = () => {
   const [step, setStep] = React.useState<Step>('welcome');
   const [selectedGrade, setSelectedGrade] = React.useState('');
   const [parentName, setParentName] = React.useState('');
+  const [showTooltip, setShowTooltip] = React.useState(false);
   const panelRef = React.useRef<HTMLDivElement>(null);
+
+  // Timer to show tooltip for 4 seconds after 2 seconds delay
+  React.useEffect(() => {
+    const timerShow = setTimeout(() => {
+      setShowTooltip(true);
+    }, 2000);
+
+    const timerHide = setTimeout(() => {
+      setShowTooltip(false);
+    }, 6000);
+
+    return () => {
+      clearTimeout(timerShow);
+      clearTimeout(timerHide);
+    };
+  }, []);
 
   // Close on outside click
   React.useEffect(() => {
@@ -263,6 +280,7 @@ const WhatsAppButton = () => {
       {/* Floating Button */}
       <motion.button
         onClick={isOpen ? () => setIsOpen(false) : handleOpen}
+        aria-label="Contactar por WhatsApp"
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.95 }}
         className="relative w-16 h-16 bg-[#25D366] rounded-full flex items-center justify-center text-white shadow-[0_8px_25px_-5px_rgba(37,211,102,0.5)] hover:shadow-[0_12px_35px_-5px_rgba(37,211,102,0.6)] transition-shadow"
@@ -299,16 +317,15 @@ const WhatsAppButton = () => {
 
       {/* Tooltip */}
       <AnimatePresence>
-        {!isOpen && (
+        {!isOpen && showTooltip && (
           <motion.div
             initial={{ opacity: 0, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 10 }}
-            transition={{ delay: 2 }}
             className="absolute bottom-5 right-20 bg-white px-4 py-2 rounded-xl shadow-lg text-[11px] font-bold text-slate-700 whitespace-nowrap border border-slate-100 hidden sm:block"
           >
             💬 ¿Necesitas información?
-            <div className="absolute top-1/2 -right-1.5 -translate-y-1/2 w-3 h-3 bg-white border-r border-b border-slate-100 rotate-[-45deg]"></div>
+            <div className="absolute top-1/2 -right-1.5 -translate-y-1/2 w-3 h-3 bg-white border-r border-b border-slate-100 rotate-[-45deg]"></div >
           </motion.div>
         )}
       </AnimatePresence>

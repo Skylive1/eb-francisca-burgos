@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 import AulaVirtual from './AulaVirtual';
 import EduStream from './EduStream';
-import Cafeteria from './Cafeteria';
 import Finanzas from './Finanzas';
 
 const SidebarItem = ({ icon: Icon, label, isActive, onClick, isDarkMode }: any) => (
@@ -48,7 +47,6 @@ const StudentDashboard = () => {
   const getActiveTab = () => {
     const path = location.pathname.replace('/dashboard', '');
     if (path.includes('/stream')) return 'stream';
-    if (path.includes('/store')) return 'store';
     if (path.includes('/finance')) return 'finance';
     return 'aula';
   };
@@ -63,7 +61,6 @@ const StudentDashboard = () => {
   const navItems = [
     { id: 'aula', icon: BookOpen, label: 'Aula Virtual', path: '' },
     { id: 'stream', icon: Video, label: 'Vlog Escolar', path: '/stream' },
-    { id: 'store', icon: Coffee, label: 'Smart Cafetería', path: '/store' },
     { id: 'finance', icon: Wallet, label: 'Finanzas', path: '/finance' },
   ];
 
@@ -161,7 +158,6 @@ const StudentDashboard = () => {
           <Routes>
             <Route index element={<AulaVirtual isDarkMode={isDarkMode} />} />
             <Route path="stream" element={<EduStream />} />
-            <Route path="store" element={<Cafeteria />} />
             <Route path="finance" element={<Finanzas />} />
           </Routes>
         </div>

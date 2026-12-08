@@ -1,12 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bot, X, Send, Sparkles, MessageCircle, User, Minimize2 } from 'lucide-react';
-import { groqService } from '../../lib/groqService';
+import { geminiService } from '../../lib/geminiService';
 import { useGamification } from '../../hooks/useGamification';
 
 const AIAssistantBubble = ({ rol }) => {
-  if (rol !== 'student') return null;
-
   const [isOpen, setIsOpen] = useState(false);
   const [mensaje, setMensaje] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -32,7 +30,7 @@ const AIAssistantBubble = ({ rol }) => {
     setHistoria(prev => [...prev, { role: 'user', content: userMessage }]);
     setCargando(true);
 
-    const botResponse = await groqService.getTutorResponse(userMessage, historia, rol);
+    const botResponse = await geminiService.getTutorResponse(userMessage, historia, rol);
 
     setHistoria(prev => [...prev, { role: 'assistant', content: botResponse }]);
     setCargando(false);
@@ -42,7 +40,7 @@ const AIAssistantBubble = ({ rol }) => {
   };
 
   return (
-    <div className="fixed bottom-28 right-6 z-[100]">
+    <div className="fixed bottom-6 right-6 z-[100]">
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -61,7 +59,7 @@ const AIAssistantBubble = ({ rol }) => {
                 </div>
                 <div>
                   <h4 className="text-white text-sm font-black uppercase tracking-widest italic">
-                    {rol === 'student' ? "Mentor Académico" : "Tutor de Guardia"}
+                    {rol === 'student' || rol === 'estudiante' ? "Mentor Académico" : rol === 'admin' ? "Asistente Directivo IA" : "Tutor de Guardia"}
                   </h4>
                   <p className="text-gold-400 text-[10px] font-bold flex items-center gap-1.5 uppercase">
                     <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span> Aula Virtual F.E.B.D.
@@ -137,7 +135,7 @@ const AIAssistantBubble = ({ rol }) => {
                 </button>
               </div>
               <p className="text-[9px] text-center mt-3 text-gray-400 font-bold uppercase tracking-widest opacity-60">
-                 Potenciado por Llama 3.3 (Groq)
+                 Potenciado por Google Gemini
               </p>
             </form>
           </motion.div>
@@ -166,17 +164,6 @@ const AIAssistantBubble = ({ rol }) => {
           )}
         </AnimatePresence>
         
-        {/* Notificación Tooltip */}
-        {!isOpen && (
-          <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 1 }}
-            className="absolute right-20 bg-white border border-gray-100 px-4 py-2.5 rounded-2xl shadow-xl whitespace-nowrap text-[10px] font-black text-vinotinto-800 uppercase tracking-widest hidden lg:block"
-          >
-            <div className="absolute top-1/2 -right-1.5 -translate-y-1/2 w-3 h-3 bg-white border-r border-b border-gray-100 rotate-[-45deg]"></div>
-          </motion.div>
-        )}
       </motion.button>
     </div>
   );

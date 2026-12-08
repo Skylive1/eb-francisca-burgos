@@ -26,6 +26,8 @@ import html2canvas from 'html2canvas';
 
 const GestionQR = ({ isDarkMode, initialTab = 'generar' }) => {
   const [activeTab, setActiveTab] = useState(initialTab); // 'generar', 'historial', 'notificaciones'
+  const [showRecipientModal, setShowRecipientModal] = useState(false);
+  const [recipientSearch, setRecipientSearch] = useState('');
   
   useEffect(() => {
     setActiveTab(initialTab);
@@ -258,72 +260,7 @@ const GestionQR = ({ isDarkMode, initialTab = 'generar' }) => {
         ))}
       </div>
 
-      {/* MODAL EDICIÓN REPRESENTANTE */}
-      <AnimatePresence>
-        {editingStudent && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-            <Motion.div 
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setEditingStudent(null)}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            />
-            <Motion.div 
-              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
-              className={`relative w-full max-w-md rounded-[2.5rem] p-8 shadow-2xl border ${
-                isDarkMode ? 'bg-slate-900 border-white/10' : 'bg-white border-slate-200'
-              }`}
-            >
-              <h3 className={`text-xl font-black mb-2 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>Vincular Representante</h3>
-              <p className="text-xs text-slate-500 mb-6 font-medium">Alumno: {editingStudent.full_name}</p>
-              
-              <div className="space-y-4">
-                <div>
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Nombre del Representante</label>
-                  <input 
-                    type="text" 
-                    value={editForm.parent_name}
-                    onChange={(e) => setEditForm({...editForm, parent_name: e.target.value})}
-                    placeholder="Ej. Juan Pérez"
-                    className={`w-full px-4 py-3 rounded-xl focus:ring-2 ring-indigo-500/20 outline-none text-sm font-bold ${
-                      isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                    }`}
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">WhatsApp del Representante</label>
-                  <input 
-                    type="tel" 
-                    value={editForm.parent_phone}
-                    onChange={(e) => setEditForm({...editForm, parent_phone: e.target.value})}
-                    placeholder="Ej. +584121234567"
-                    className={`w-full px-4 py-3 rounded-xl focus:ring-2 ring-indigo-500/20 outline-none text-sm font-bold ${
-                      isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                    }`}
-                  />
-                  <p className="text-[9px] text-indigo-400 mt-2 font-bold uppercase tracking-widest">Incluye el código de país (Ej: 58412...)</p>
-                </div>
-              </div>
-
-              <div className="flex gap-3 mt-8">
-                <button 
-                  onClick={() => setEditingStudent(null)}
-                  className={`flex-1 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                    isDarkMode ? 'bg-white/5 text-gray-400 hover:bg-white/10' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                  }`}
-                >
-                  Cancelar
-                </button>
-                <button 
-                  onClick={saveRepresentative}
-                  className="flex-1 py-4 bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-500/20"
-                >
-                  Guardar Datos
-                </button>
-              </div>
-            </Motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* MODAL EDICIÓN REPRESENTANTE MOVIDO GLOBALMENTE AL FINAL */}
 
       {/* MODAL GENERADOR */}
       <AnimatePresence>
@@ -499,7 +436,10 @@ const GestionQR = ({ isDarkMode, initialTab = 'generar' }) => {
           <p className="text-sm font-bold text-gray-200">"Campus Digital: El estudiante Juan Pérez ha ingresado a la institución a las 07:15 AM"</p>
         </div>
       </div>
-      <button className="px-8 py-4 bg-white/5 border border-white/10 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all">
+      <button
+        onClick={() => setShowRecipientModal(true)}
+        className="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg shadow-indigo-500/20"
+      >
         Configurar Destinatarios
       </button>
     </div>
@@ -537,6 +477,168 @@ const GestionQR = ({ isDarkMode, initialTab = 'generar' }) => {
         {activeTab === 'historial' && renderHistorial()}
         {activeTab === 'notificaciones' && renderNotificaciones()}
       </Motion.div>
+
+      {/* GLOBAL MODALS */}
+      <AnimatePresence>
+        {editingStudent && (
+          <div className="fixed inset-0 z-[130] flex items-center justify-center p-4">
+            <Motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setEditingStudent(null)}
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            />
+            <Motion.div
+              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+              className={`relative w-full max-w-md rounded-[2.5rem] p-8 shadow-2xl border ${
+                isDarkMode ? 'bg-slate-900 border-white/10' : 'bg-white border-slate-200'
+              }`}
+            >
+              <h3 className={`text-xl font-black mb-2 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>Vincular Representante</h3>
+              <p className="text-xs text-slate-500 mb-6 font-medium">Alumno: {editingStudent.full_name}</p>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Nombre del Representante</label>
+                  <input
+                    type="text"
+                    value={editForm.parent_name}
+                    onChange={(e) => setEditForm({...editForm, parent_name: e.target.value})}
+                    placeholder="Ej. Juan Pérez"
+                    className={`w-full px-4 py-3 rounded-xl focus:ring-2 ring-indigo-500/20 outline-none text-sm font-bold ${
+                      isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
+                    }`}
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">WhatsApp del Representante</label>
+                  <input
+                    type="tel"
+                    value={editForm.parent_phone}
+                    onChange={(e) => setEditForm({...editForm, parent_phone: e.target.value})}
+                    placeholder="Ej. +584121234567"
+                    className={`w-full px-4 py-3 rounded-xl focus:ring-2 ring-indigo-500/20 outline-none text-sm font-bold ${
+                      isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
+                    }`}
+                  />
+                  <p className="text-[9px] text-indigo-400 mt-2 font-bold uppercase tracking-widest">Incluye el código de país (Ej: 58412...)</p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-8">
+                <button
+                  onClick={() => setEditingStudent(null)}
+                  className={`flex-1 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                    isDarkMode ? 'bg-white/5 text-gray-400 hover:bg-white/10' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                  }`}
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={saveRepresentative}
+                  className="flex-1 py-4 bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-500/20"
+                >
+                  Guardar Datos
+                </button>
+              </div>
+            </Motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showRecipientModal && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+            <Motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setShowRecipientModal(false)}
+              className="absolute inset-0 bg-black/75 backdrop-blur-md"
+            />
+            <Motion.div
+              initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+              className={`relative w-full max-w-2xl rounded-[3rem] p-8 md:p-10 shadow-2xl border flex flex-col max-h-[85vh] ${
+                isDarkMode ? 'bg-slate-900 border-white/10' : 'bg-white border-slate-200 text-slate-950'
+              }`}
+            >
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h3 className={`text-2xl font-black italic uppercase tracking-tighter ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>Destinatarios de Alertas</h3>
+                  <p className="text-xs text-gray-500 font-medium mt-1">Vincula los números de WhatsApp para envío de notificaciones automáticas</p>
+                </div>
+                <button onClick={() => setShowRecipientModal(false)} className={`p-2 rounded-full hover:bg-white/10 text-gray-400 hover:text-white transition-all`}>
+                  <XCircle size={24} />
+                </button>
+              </div>
+
+              {/* SEARCH BAR */}
+              <div className="relative mb-6">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <input
+                  type="text"
+                  placeholder="Buscar estudiante por nombre o cédula..."
+                  value={recipientSearch}
+                  onChange={(e) => setRecipientSearch(e.target.value)}
+                  className={`w-full pl-12 pr-4 py-3.5 rounded-2xl outline-none text-xs font-bold transition-all border ${
+                    isDarkMode
+                      ? 'bg-white/5 border-white/10 focus:border-indigo-500 text-white'
+                      : 'bg-slate-50 border-slate-200 focus:border-indigo-500 text-slate-900'
+                  }`}
+                />
+              </div>
+
+              {/* RECIPIENT LIST */}
+              <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-3">
+                {students
+                  .filter(s =>
+                    s.full_name?.toLowerCase().includes(recipientSearch.toLowerCase()) ||
+                    s.id_card?.includes(recipientSearch)
+                  )
+                  .map(student => (
+                    <div
+                      key={student.id}
+                      className={`p-5 rounded-2xl border flex items-center justify-between transition-all ${
+                        isDarkMode ? 'bg-white/5 border-white/5' : 'bg-slate-50 border-slate-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-4 min-w-0 flex-1">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-black shrink-0">
+                          {student.full_name?.charAt(0)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h4 className="text-sm font-bold truncate">{student.full_name}</h4>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+                            <span className="text-[9px] font-black uppercase text-indigo-400 tracking-wider">{student.grade || 'Sin grado'}</span>
+                            <span className="text-gray-500 text-xs">•</span>
+                            <span className="text-[9px] text-gray-400 font-bold uppercase">C.I: {student.id_card || 'N/A'}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* ACTIONS / REPRESENTATIVE DISPLAY */}
+                      <div className="flex items-center gap-4 ml-4 shrink-0">
+                        {student.parent_phone ? (
+                          <div className="text-right hidden sm:block">
+                            <p className="text-xs font-bold text-gray-300">{student.parent_name || 'Representante'}</p>
+                            <p className="text-[10px] text-emerald-400 font-black tracking-wider flex items-center gap-1 justify-end">
+                              <ShieldCheck size={12} className="mr-1" /> {student.parent_phone}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-[9px] font-black uppercase tracking-wider text-amber-500 hidden sm:block">Sin WhatsApp</span>
+                        )}
+                        <button
+                          onClick={() => { handleEditRepresentative(student); }}
+                          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-md active:scale-95 flex items-center gap-2"
+                        >
+                          <User size={12} /> Configurar
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </Motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

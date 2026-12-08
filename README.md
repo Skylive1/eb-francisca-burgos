@@ -1,3 +1,7 @@
+## Aula virtual
+
+[Seguridad y pruebas](docs/SEGURIDAD-AULA.md) · [Diagramas de flujo y entidad–relación](docs/diagramas/Diagramas-aula.pdf)
+
 # Getting Started with Create React App
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).

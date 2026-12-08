@@ -45,8 +45,8 @@ const MenuTareasDropdown = ({ onSelectTarea, usuario }) => {
       }
     };
 
-    if (isOpen) fetchTareas();
-  }, [isOpen]);
+    if (usuario?.id) fetchTareas();
+  }, [isOpen, usuario?.id]);
 
   const formatFecha = (fechaStr) => {
     const opciones = { day: 'numeric', month: 'long' };

@@ -1,0 +1,47 @@
+-- Ejecutar como postgres en una transacción. Solo se conservan los resultados.
+begin;
+do $$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); d uuid:=gen_random_uuid();
+ c uuid:=gen_random_uuid(); k uuid:=gen_random_uuid(); sub uuid:=gen_random_uuid(); req uuid:=gen_random_uuid();
+begin
+ if has_table_privilege('anon','public.profiles','select') or has_table_privilege('anon','public.notifications','select') or has_function_privilege('authenticated','public.delete_user(uuid)','execute') then raise exception 'Acceso público o borrado inseguro'; end if;
+ insert into auth.users(id,email,raw_user_meta_data) select x,x||'@example.invalid','{"role":"admin"}'::jsonb from unnest(array[a,b,t,d]) x;
+ if exists(select from public.profiles where id=a and role<>'student') then raise exception 'Escalada al registrarse'; end if;
+ update public.profiles set role='teacher' where id=t;
+ update public.profiles set role='admin' where id=d;
+ insert into public.classes(id,title,instructor_id) values(c,'Prueba transaccional',t);
+ insert into public.subject_enrollments(student_id,class_id) values(a,c);
+ insert into public.tasks(id,title,class_id,points,type) values(k,'Prueba',c,20,'tarea');
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ set local role authenticated;
+ if exists(select from public.profiles where id=b) then raise exception 'Perfil ajeno visible'; end if;
+ update public.profiles set avatar_url=null where id=a;
+ if not found then raise exception 'Foto bloqueada'; end if;
+ begin update public.profiles set role='admin' where id=a;raise exception 'Escalada';exception when insufficient_privilege then null;end;
+ perform public.record_student_class_access(c);perform public.record_student_class_access(c);
+ perform public.record_student_item_view(c,k,'tarea');
+ if not exists(select from public.student_class_access where class_id=c and access_count=2) then raise exception 'Contador';end if;
+ insert into public.task_submissions(id,task_id,student_id,file_url,file_name) values(sub,k,a,'prueba','prueba');
+ begin update public.task_submissions set score=20 where id=sub;if found then raise exception 'Autocalificación';end if;exception when insufficient_privilege then null;end;
+ insert into public.profile_requests(id,user_id,field_name,new_value,status) values(req,a,'email',json_build_object('value',a||'nuevo@example.invalid','reason','Prueba','device','Prueba')::text,'pending');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ begin perform public.record_student_class_access(c);raise exception 'Acceso sin matrícula';exception when insufficient_privilege then null;end;
+ if exists(select from public.task_submissions where id=sub) then raise exception 'Entrega ajena visible';end if;
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ if not exists(select from public.profiles where id=a) then raise exception 'Alumno invisible';end if;
+ begin update public.task_submissions set score=21,status='calificado' where id=sub;raise exception 'Nota inválida';exception when check_violation then null;end;
+ update public.task_submissions set score=15,feedback='Bien',status='calificado' where id=sub;
+ if not found then raise exception 'Docente bloqueado';end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ if not exists(select from public.notifications where user_id=a and type='grade') then raise exception 'Falta aviso';end if;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ if exists(select from public.notifications where user_id=a) then raise exception 'Aviso ajeno visible';end if;
+ perform set_config('request.jwt.claim.sub',d::text,true);
+ if not exists(select from public.audit_logs where user_id=t and entity_id=sub::text) then raise exception 'Falta auditoría';end if;
+ reset role;
+ update auth.users set email=a||'nuevo@example.invalid',raw_app_meta_data=jsonb_build_object('school_request',req,'school_actor',d) where id=a;
+ set constraints all immediate;
+ if not exists(select from public.profiles where id=a and email=a||'nuevo@example.invalid') or not exists(select from public.profile_requests where id=req and status='approved') then raise exception 'Correo inconsistente';end if;
+end $$;
+rollback;
+select 'OK roles, matrícula, nota, aviso, auditoría y correo. Prueba revertida' as resultado;

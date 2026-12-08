@@ -21,11 +21,11 @@ const NewsCard = ({ news, onClick }: { news: NewsItem, onClick: () => void }) =>
             alt={news.title}
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
-        </div>
-        <div className="absolute top-4 left-4">
-          <span className="bg-vinotinto text-white px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-lg">
-            {news.category}
-          </span>
+          <div className="absolute top-4 left-4">
+            <span className="bg-vinotinto text-white px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-lg">
+              {news.category}
+            </span>
+          </div>
         </div>
       </div>
 

@@ -1,25 +1,24 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;600;800;900&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  /* Modo Claro - Paleta Refinada */
+  /* Modo Claro - Paleta Institucional Refinada */
   --bg-main: #f8fafc;
   --bg-surface: #ffffff;
-  --text-primary: #0f172a; /* Slate 900 */
-  --text-secondary: #475569; /* Slate 600 */
+  --text-main: #0f172a; /* Slate 900 */
+  --text-muted: #475569; /* Slate 600 */
   --border-color: #e2e8f0;
-  --accent-color: #7b152b; /* Vinotinto */
+  --accent-color: #7A1C39; /* Vinotinto */
 }
 
 .dark {
-  --bg-main: #020617;
+  --bg-main: #060709;
+  --bg-surface: #0d0e12;
   --text-main: #f8fafc;
   --text-muted: #94a3b8;
-  --card-bg: #0f172a;
-  --border-color: #1e293b;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --accent-color: #D4AF37; /* Dorado */
 }
 
 @layer base {
@@ -49,10 +48,10 @@
   }
 }
 
-/* Scrollbar Personalizado Slim */
+/* Custom Scrollbars */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(128, 0, 38, 0.2) transparent;
+  scrollbar-color: rgba(122, 28, 57, 0.2) transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -64,10 +63,10 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(128, 0, 38, 0.15);
+  background-color: rgba(122, 28, 57, 0.2);
   border-radius: 10px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(128, 0, 38, 0.3);
+  background-color: rgba(122, 28, 57, 0.4);
 }

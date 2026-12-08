@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion as Motion, AnimatePresence, Reorder } from 'framer-motion';
 import { supabase } from '../../lib/supabaseClient';
+import { logAuditEvent } from '../../lib/auditService';
 import { 
   FileText, Video, Link, Type, Plus, Edit2, Trash2, ChevronDown, 
   ChevronUp, Eye, Save, X, Loader2, DownloadCloud, Play, 
@@ -122,6 +123,12 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
         result = await supabase.from('lessons').insert([payload]).select();
       }
       if (result.error) throw result.error;
+      await logAuditEvent({
+        action: editandoClaseID ? 'editar_leccion' : 'crear_leccion',
+        entity: 'lessons',
+        entityId: result.data?.[0]?.id || editandoClaseID,
+        details: `${editandoClaseID ? 'Editó' : 'Creó'} tema "${nuevaClase.titulo}" (Lapso ${nuevaClase.lapso}) en ${clase.title || clase.titulo}`,
+      });
       setModalClaseAbierto(false);
       cargarDatos();
     } catch (error) { alert("Error en clase: " + error.message); }
@@ -158,8 +165,17 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
           source: form.fuentes || form.videoSource || '' 
         };
       }
-      const { error: dbError } = await supabase.from(table).insert([payload]);
+      const { error: dbError } = editandoID
+        ? await supabase.from(table).update(payload).eq('id', editandoID)
+        : await supabase.from(table).insert([payload]);
       if (dbError) throw dbError;
+      await logAuditEvent({
+        action: editandoID ? `editar_${table === 'tasks' ? 'tarea' : 'material'}` : `publicar_${table === 'tasks' ? 'tarea' : 'material'}`,
+        entity: table,
+        entityId: editandoID || null,
+        details: `${editandoID ? 'Actualizó' : 'Publicó'} "${form.titulo}" (${tipoNuevo}) en ${clase.title || clase.titulo}`,
+      });
+      setEditandoID(null);
       setModalAbierto(false);
       setFilePreview(null);
       setFileToUpload(null);
@@ -174,6 +190,12 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
       if (item.itemType === 'tarea') await supabase.from('task_submissions').delete().eq('task_id', item.id);
       const result = await supabase.from(table).delete().eq('id', item.id);
       if (result.error) throw result.error;
+      await logAuditEvent({
+        action: `eliminar_${item.itemType === 'tarea' ? 'tarea' : 'material'}`,
+        entity: table,
+        entityId: item.id,
+        details: `Eliminó "${item.title}" de ${clase.title || clase.titulo}`,
+      });
       cargarDatos();
     } catch (error) { alert("Error al eliminar: " + error.message); }
   };
@@ -183,6 +205,12 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
     try {
       const result = await supabase.from('lessons').delete().eq('id', id);
       if (result.error) throw result.error;
+      await logAuditEvent({
+        action: 'eliminar_leccion',
+        entity: 'lessons',
+        entityId: id,
+        details: `Eliminó tema "${nuevaClase.titulo || id}" de ${clase.title || clase.titulo}`,
+      });
       setModalClaseAbierto(false);
       cargarDatos();
     } catch (error) { alert("No se pudo eliminar la clase. Borra su contenido primero."); }
@@ -274,21 +302,19 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
                 return (
                   <div key={lec.id} className={`group rounded-[2rem] border-2 transition-all duration-500 overflow-hidden ${estaExpandida ? (isDarkMode ? 'bg-slate-900/60 border-vinotinto-800 shadow-2xl shadow-vinotinto-800/10' : 'bg-white border-vinotinto-800 shadow-xl shadow-vinotinto-800/5') : (isDarkMode ? 'bg-slate-900/40 border-slate-800' : 'bg-white border-slate-100 hover:border-vinotinto-800/40 shadow-sm')}`}>
                     <div className={`flex items-center justify-between p-5 md:p-6 transition-colors ${estaExpandida && (isDarkMode ? 'bg-vinotinto-800/5' : 'bg-vinotinto-50/30')}`}>
-                      <button onClick={() => toggleClase(lec.id)} className="flex-1 flex items-center gap-6 text-left">
-                        <div className={`w-12 h-12 rounded-2xl flex flex-col items-center justify-center font-black transition-all ${estaExpandida ? 'bg-vinotinto-800 text-white rotate-3 scale-110 shadow-lg' : isDarkMode ? 'bg-slate-800 text-slate-400' : 'bg-slate-50 text-slate-400 border border-slate-100'}`}>
-                          <span className="text-[8px] opacity-60">TEMA</span>
-                          <span className="text-xl">{idx + 1}</span>
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h4 className={`text-xl font-black uppercase italic tracking-tighter leading-none ${estaExpandida ? (isDarkMode ? 'text-white' : 'text-vinotinto-800') : (isDarkMode ? 'text-slate-200' : 'text-slate-800')}`}>{lec.title}</h4>
-                            {!modoVistaPrevia && (
-                              <button onClick={(e) => { e.stopPropagation(); setEditandoClaseID(lec.id); setNuevaClase({ lapso: lec.lapso, titulo: lec.title }); setModalClaseAbierto(true); }} className="p-3 bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 text-slate-400 hover:text-vinotinto-800 hover:border-vinotinto-800 hover:shadow-lg rounded-2xl transition-all group/edit"><Edit2 size={20} /></button>
-                            )}
+                      <div className="flex-1 flex items-center gap-4 min-w-0">
+                        <button type="button" onClick={() => toggleClase(lec.id)} className="flex items-center gap-6 text-left min-w-0">
+                          <div className={`w-12 h-12 rounded-2xl flex flex-col items-center justify-center font-black transition-all flex-shrink-0 ${estaExpandida ? 'bg-vinotinto-800 text-white rotate-3 scale-110 shadow-lg' : isDarkMode ? 'bg-slate-800 text-slate-400' : 'bg-slate-50 text-slate-400 border border-slate-100'}`}>
+                            <span className="text-[8px] opacity-60">TEMA</span>
+                            <span className="text-xl">{idx + 1}</span>
                           </div>
-                        </div>
-                      </button>
-                      <button onClick={() => toggleClase(lec.id)} className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-500 ${estaExpandida ? 'rotate-180 bg-vinotinto-800 text-white shadow-lg' : 'bg-slate-50 text-slate-300 border border-slate-100'}`}><ChevronDown size={20} /></button>
+                          <h4 className={`text-xl font-black uppercase italic tracking-tighter leading-none truncate ${estaExpandida ? (isDarkMode ? 'text-white' : 'text-vinotinto-800') : (isDarkMode ? 'text-slate-200' : 'text-slate-800')}`}>{lec.title}</h4>
+                        </button>
+                        {!modoVistaPrevia && (
+                          <button type="button" aria-label={`Editar ${lec.title}`} onClick={(e) => { e.stopPropagation(); setEditandoClaseID(lec.id); setNuevaClase({ lapso: lec.lapso, titulo: lec.title }); setModalClaseAbierto(true); }} className="p-3 bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 text-slate-400 hover:text-vinotinto-800 hover:border-vinotinto-800 hover:shadow-lg rounded-2xl transition-all group/edit flex-shrink-0"><Edit2 size={20} /></button>
+                        )}
+                      </div>
+                      <button type="button" aria-label="Expandir tema" onClick={() => toggleClase(lec.id)} className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-500 flex-shrink-0 ${estaExpandida ? 'rotate-180 bg-vinotinto-800 text-white shadow-lg' : 'bg-slate-50 text-slate-300 border border-slate-100'}`}><ChevronDown size={20} /></button>
                     </div>
                     <AnimatePresence>
                       {estaExpandida && (
@@ -314,7 +340,8 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
                                       </div>
                                       <div className="flex items-center gap-4 flex-shrink-0">
                                         <div className={`flex items-center gap-1 opacity-0 group-hover/item:opacity-100 transition-all p-1 rounded-xl shadow-sm border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white/80 border-slate-100'}`}>
-                                          <button onClick={(e) => { e.stopPropagation(); eliminarItem(item); }} className={`p-2 hover:text-red-500 rounded-lg transition-all ${isDarkMode ? 'text-slate-400 hover:bg-red-500/20' : 'text-slate-400 hover:bg-red-50'}`}><Trash2 size={16} /></button>
+                                          <button type="button" title="Ver contenido / entregas" aria-label={`Ver ${item.title}`} onClick={(e) => { e.stopPropagation(); setVisualizandoItem(item); }} className={`p-2 hover:text-vinotinto-600 rounded-lg transition-all ${isDarkMode ? 'text-slate-400 hover:bg-slate-700' : 'text-slate-400 hover:bg-vinotinto-50'}`}><Eye size={16} /></button>
+                                          <button type="button" title="Eliminar" aria-label={`Eliminar ${item.title}`} onClick={(e) => { e.stopPropagation(); eliminarItem(item); }} className={`p-2 hover:text-red-500 rounded-lg transition-all ${isDarkMode ? 'text-slate-400 hover:bg-red-500/20' : 'text-slate-400 hover:bg-red-50'}`}><Trash2 size={16} /></button>
                                           <div className={`p-2 cursor-grab active:cursor-grabbing rounded-lg transition-all ${isDarkMode ? 'text-slate-500 hover:bg-slate-700' : 'text-slate-300 hover:bg-slate-50'}`}><GripVertical size={16} /></div>
                                         </div>
                                       </div>

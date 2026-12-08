@@ -107,38 +107,50 @@ const GestionBienestar = ({ isDarkMode }) => {
 
   return (
     <div className="space-y-8 pb-20">
+      {/* HEADER BANNER */}
+      <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
+        <div>
+          <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
+            Atención Estudiantil & Consejería
+          </span>
+          <h2 className={`text-3xl font-display font-black tracking-tight uppercase italic mt-1 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+            Gestión de Bienestar
+          </h2>
+        </div>
+      </div>
+
       {/* Header & Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className={`p-8 rounded-[2.5rem] border ${isDarkMode ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-100 shadow-xl shadow-slate-200/40'}`}>
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 bg-rose-500/20 text-rose-500 rounded-2xl flex items-center justify-center">
+        <div className={`p-6 rounded-[2.2rem] border shadow-xl transition-colors ${isDarkMode ? 'bg-[#0d0e12] border-white/10' : 'bg-white border-slate-100'}`}>
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-vinotinto-800/15 text-vinotinto-800 rounded-2xl flex items-center justify-center font-black">
               <Heart size={24} />
             </div>
             <div>
               <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Total Reportes</p>
-              <p className={`text-3xl font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{reports.length}</p>
+              <p className={`text-3xl font-display font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{reports.length}</p>
             </div>
           </div>
         </div>
-        <div className={`p-8 rounded-[2.5rem] border ${isDarkMode ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-100 shadow-xl shadow-slate-200/40'}`}>
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 bg-amber-500/20 text-amber-500 rounded-2xl flex items-center justify-center">
+        <div className={`p-6 rounded-[2.2rem] border shadow-xl transition-colors ${isDarkMode ? 'bg-[#0d0e12] border-white/10' : 'bg-white border-slate-100'}`}>
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-amber-500/15 text-amber-500 rounded-2xl flex items-center justify-center font-black">
               <Clock size={24} />
             </div>
             <div>
               <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Pendientes</p>
-              <p className={`text-3xl font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{reports.filter(r => r.status === 'pending').length}</p>
+              <p className={`text-3xl font-display font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{reports.filter(r => r.status === 'pending').length}</p>
             </div>
           </div>
         </div>
-        <div className={`p-8 rounded-[2.5rem] border ${isDarkMode ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-100 shadow-xl shadow-slate-200/40'}`}>
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 bg-emerald-500/20 text-emerald-500 rounded-2xl flex items-center justify-center">
+        <div className={`p-6 rounded-[2.2rem] border shadow-xl transition-colors ${isDarkMode ? 'bg-[#0d0e12] border-white/10' : 'bg-white border-slate-100'}`}>
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-emerald-500/15 text-emerald-500 rounded-2xl flex items-center justify-center font-black">
               <Shield size={24} />
             </div>
             <div>
               <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Resueltos</p>
-              <p className={`text-3xl font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{reports.filter(r => r.status === 'resolved').length}</p>
+              <p className={`text-3xl font-display font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{reports.filter(r => r.status === 'resolved').length}</p>
             </div>
           </div>
         </div>
@@ -147,21 +159,29 @@ const GestionBienestar = ({ isDarkMode }) => {
       {/* Control Bar */}
       <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="relative w-full md:w-96">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
           <input 
             type="text" 
             placeholder="Buscar por estudiante o tema..." 
             value={searchTerm} 
             onChange={e => setSearchTerm(e.target.value)}
-            className={`w-full border-2 rounded-2xl pl-12 pr-6 py-4 text-sm outline-none transition-all focus:border-rose-500 ${isDarkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-100 text-slate-900'}`}
+            className={`w-full rounded-full pl-11 pr-4 py-2.5 text-xs font-bold border outline-none transition-all ${
+              isDarkMode
+                ? 'bg-white/5 border-white/10 text-white focus:border-gold'
+                : 'bg-white border-gray-200 text-slate-900 shadow-sm focus:border-vinotinto-800'
+            }`}
           />
         </div>
-        <div className="flex gap-3 w-full md:w-auto overflow-x-auto pb-2 md:pb-0">
+        <div className="flex gap-2 w-full md:w-auto overflow-x-auto pb-2 md:pb-0">
           {['all', 'pending', 'in_progress', 'resolved'].map(status => (
             <button
               key={status}
               onClick={() => setStatusFilter(status)}
-              className={`px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all ${statusFilter === status ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/30' : isDarkMode ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-white border-2 border-slate-100 text-slate-500 hover:bg-slate-50'}`}
+              className={`px-4 py-2 rounded-full text-[10px] font-display font-black uppercase tracking-wider whitespace-nowrap transition-all ${
+                statusFilter === status
+                  ? 'bg-vinotinto-800 text-white shadow-md'
+                  : isDarkMode ? 'bg-white/5 text-gray-400 hover:text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+              }`}
             >
               {status === 'all' ? 'Todos' : status === 'in_progress' ? 'Atención' : status === 'resolved' ? 'Listos' : 'Nuevos'}
             </button>

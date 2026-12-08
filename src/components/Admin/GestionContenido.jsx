@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
   Newspaper, 
-  Calendar, 
   Video, 
   Plus, 
   Trash2, 
@@ -11,14 +10,12 @@ import {
   Save,
   X,
   Loader2,
-  ExternalLink,
-  CheckCircle2,
-  Trophy
+  ExternalLink
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import VlogEscolar from '../Dashboard/VlogEscolar';
 import NewsCard from '../Home/NewsCard';
-import { Eye, Settings as SettingsIcon, Calendar as CalendarIcon, LayoutDashboard, Lightbulb } from 'lucide-react';
+import { Eye, Settings as SettingsIcon, Calendar as CalendarIcon } from 'lucide-react';
 
 const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' }) => {
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -38,9 +35,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
     type: 'news',
     event_date: '',
     video_url: '',
-    category: '',
-    month_year: '',
-    ends_at: ''
+    category: ''
   });
   const [uploading, setUploading] = useState(false);
 
@@ -62,9 +57,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
   const tabs = [
     { id: 'news', label: 'Noticias', icon: <Newspaper size={16} />, group: 'news' },
     { id: 'events', label: 'Eventos', icon: <CalendarIcon size={16} />, group: 'news' },
-    { id: 'vlog', label: 'Vlog', icon: <Video size={16} />, group: 'vlog' },
-    { id: 'challenges', label: 'Retos', icon: <Trophy size={16} />, group: 'vlog' },
-    { id: 'pills', label: 'Píldoras', icon: <Lightbulb size={16} />, group: 'vlog' }
+    { id: 'vlog', label: 'Vlog', icon: <Video size={16} />, group: 'vlog' }
   ].filter(tab => tabsFilter === 'all' || tab.group === tabsFilter);
 
   const fetchContent = async () => {
@@ -75,12 +68,12 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
         query = supabase.from('school_news').select('*');
       } else if (activeTab === 'events') {
         query = supabase.from('school_events').select('*');
-      } else if (activeTab === 'challenges') {
-        query = supabase.from('challenges').select('*');
       } else if (activeTab === 'vlog') {
         query = supabase.from('vlog_posts').select('*');
-      } else if (activeTab === 'pills') {
-        query = supabase.from('pills_knowledge').select('*');
+      } else {
+        setItems([]);
+        setLoading(false);
+        return;
       }
       
       const { data, error } = await query.order('created_at', { ascending: false });
@@ -93,7 +86,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
     }
   };
 
-    const handleSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     
@@ -116,15 +109,6 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
           image_url: formData.image_url || formData.thumbnail_url || '',
           event_date: formData.event_date || null
         };
-      } else if (activeTab === 'challenges') {
-        table = 'challenges';
-        payload = {
-          title: formData.title,
-          description: formData.description || formData.content,
-          month_year: formData.month_year || 'Mes Actual',
-          ends_at: formData.ends_at || null,
-          is_active: true
-        };
       } else if (activeTab === 'vlog') {
         table = 'vlog_posts';
         payload = {
@@ -134,20 +118,9 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
           video_url: formData.video_url || '',
           category: formData.category || 'todos'
         };
-      } else if (activeTab === 'pills') {
-        table = 'pills_knowledge';
-        payload = {
-          title: formData.title,
-          front_content: formData.description || '',
-          back_content: formData.content || '',
-          category: formData.category || 'todos'
-        };
       }
       
-      // Enriquecer payload con link si aplica
-      if (activeTab !== 'pills') {
-        payload.link_url = formData.link_url || '';
-      }
+      payload.link_url = formData.link_url || '';
       
       let error;
       if (editingItem) {
@@ -169,9 +142,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
         type: activeTab, 
         event_date: '', 
         video_url: '', 
-        category: 'todos',
-        month_year: '',
-        ends_at: ''
+        category: 'todos'
       });
       fetchContent();
     } catch (error) {
@@ -220,9 +191,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
     if (!window.confirm('¿Estás seguro de eliminar este contenido?')) return;
     try {
       const table = activeTab === 'news' ? 'school_news' : 
-                   activeTab === 'events' ? 'school_events' :
-                   activeTab === 'challenges' ? 'challenges' : 
-                   activeTab === 'vlog' ? 'vlog_posts' : 'pills_knowledge';
+                    activeTab === 'events' ? 'school_events' : 'vlog_posts';
       const { error } = await supabase.from(table).delete().eq('id', id);
       if (error) throw error;
       fetchContent();
@@ -234,24 +203,26 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
   return (
     <div className="space-y-8">
       {/* TABS CMS */}
-      <div className="bg-white/5 backdrop-blur-xl p-2 rounded-[2rem] border border-white/10 flex gap-2">
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex-1 flex items-center justify-center gap-3 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
-              activeTab === tab.id ? 'bg-vinotinto-800 text-white shadow-xl' : 'text-gray-500 hover:text-white'
-            }`}
-          >
-            {tab.icon} {tab.label}
-          </button>
-        ))}
-      </div>
+      {tabs.length > 1 && (
+        <div className="bg-white/5 backdrop-blur-xl p-2 rounded-[2rem] border border-white/10 flex gap-2">
+          {tabs.map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-1 flex items-center justify-center gap-3 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                activeTab === tab.id ? 'bg-vinotinto-800 text-white shadow-xl' : 'text-gray-500 hover:text-white'
+              }`}
+            >
+              {tab.icon} {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-4">
           <h3 className="text-2xl font-black text-white italic uppercase tracking-tighter">
-            Gestión de {activeTab === 'news' ? 'Noticias' : activeTab === 'events' ? 'Eventos' : activeTab === 'vlog' ? 'Vlog' : activeTab === 'challenges' ? 'Retos' : 'Píldoras'}
+            Gestión de {activeTab === 'news' ? 'Noticias' : activeTab === 'events' ? 'Eventos' : 'Vlog'}
           </h3>
           <button 
             onClick={() => setVistaEstudiante(!vistaEstudiante)}
@@ -334,81 +305,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
               <div className="col-span-full py-20 text-center bg-white/5 rounded-[3rem] border border-dashed border-white/10">
                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">Sin contenido registrado</p>
               </div>
-            ) : items.filter(item => {
-              // Filtro de seguridad extra en el renderizado: 
-              // Las nuevas tablas (news, events, vlog, pills, challenges) no usan columna 'type'
-              return true;
-            }).map(item => {
-              if (activeTab === 'challenges') {
-                return (
-                  <Motion.div 
-                    layout
-                    key={item.id}
-                    className="group relative bg-[#1a1d23] rounded-[2.5rem] border border-white/5 overflow-hidden hover:border-white/20 transition-all shadow-xl"
-                  >
-                    <div className="aspect-video bg-gradient-to-br from-vinotinto-900 to-black p-6 flex flex-col justify-between">
-                       <div className="flex justify-between items-start">
-                          <span className="px-3 py-1 bg-white/10 text-white/50 rounded-full text-[8px] font-black uppercase tracking-widest">{item.month_year}</span>
-                          <Trophy className="text-gold w-6 h-6" />
-                       </div>
-                       <h4 className="text-lg font-black text-white italic uppercase leading-none">{item.title}</h4>
-                    </div>
-                    <div className="p-6">
-                      <p className="text-[10px] text-gray-400 line-clamp-2 mb-6 font-medium">{item.description}</p>
-                      <div className="flex gap-2">
-                        <button onClick={() => { setEditingItem(item); setFormData({ title: item.title, description: item.description, month_year: item.month_year, ends_at: item.ends_at }); setShowModal(true); }} className="flex-1 py-3 bg-white/5 hover:bg-white/10 text-white text-[9px] font-black uppercase tracking-widest rounded-xl transition-all">Editar</button>
-                        <button onClick={() => handleDelete(item.id)} className="p-3 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white rounded-xl transition-all"><Trash2 size={14} /></button>
-                      </div>
-                    </div>
-                  </Motion.div>
-                );
-              }
-
-              if (activeTab === 'pills') {
-                return (
-                  <Motion.div 
-                    key={item.id}
-                    layout
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="relative perspective-1000 group"
-                  >
-                    <div className="absolute top-4 right-4 z-20 flex gap-2">
-                       <button 
-                        onClick={(e) => { e.stopPropagation(); setEditingItem(item); setFormData({ title: item.title, description: item.front_content, content: item.back_content }); setShowModal(true); }}
-                        className="p-2 bg-black/40 backdrop-blur-md rounded-lg text-white hover:bg-vinotinto-600 transition-all shadow-lg"
-                      >
-                        <Edit2 size={12} />
-                      </button>
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); handleDelete(item.id); }}
-                        className="p-2 bg-black/40 backdrop-blur-md rounded-lg text-white hover:bg-red-600 transition-all shadow-lg"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-
-                    <div className="w-full min-h-[220px] bg-white rounded-3xl border border-gray-100 shadow-xl p-6 flex flex-col justify-between overflow-hidden relative">
-                      <div className="absolute -top-10 -right-10 w-24 h-24 bg-vinotinto-50 rounded-full blur-3xl opacity-50" />
-                      <div>
-                        <div className="flex items-center gap-2 mb-3">
-                          <span className="px-3 py-1 bg-violet-50 text-violet-700 rounded-full text-[8px] font-black uppercase tracking-widest border border-violet-100">💡 Píldora</span>
-                        </div>
-                        <h4 className="text-sm font-black text-gray-900 leading-tight uppercase mb-2">{item.title}</h4>
-                        <p className="text-[10px] text-gray-400 font-medium leading-relaxed italic line-clamp-3">"{item.front_content}"</p>
-                      </div>
-                      
-                      <div className="mt-4 pt-4 border-t border-gray-50">
-                        <p className="text-[9px] font-black text-vinotinto-800 uppercase tracking-widest flex items-center gap-2">
-                          <CheckCircle2 size={10} /> Reverso:
-                        </p>
-                        <p className="text-[10px] text-gray-500 mt-1 line-clamp-2">{item.back_content || 'Sin respuesta definida'}</p>
-                      </div>
-                    </div>
-                  </Motion.div>
-                );
-              }
-
+            ) : items.map(item => {
               return (
                 <Motion.div 
                   key={item.id}
@@ -495,55 +392,51 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
                       />
                     </div>
 
-                    {(activeTab === 'news' || activeTab === 'events' || activeTab === 'vlog' || activeTab === 'challenges') && (
-                      <div>
-                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">
-                          {activeTab === 'challenges' ? 'Instrucciones del Reto' : 'Contenido / Descripción'}
-                        </label>
-                        <textarea 
-                          rows={4}
-                          value={formData.content || formData.description}
-                          onChange={(e) => setFormData({...formData, content: e.target.value, description: e.target.value})}
-                          className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-sm text-white outline-none focus:border-vinotinto-500" 
-                        />
-                      </div>
-                    )}
+                    <div>
+                      <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">
+                        Contenido / Descripción
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={formData.content || formData.description}
+                        onChange={(e) => setFormData({...formData, content: e.target.value, description: e.target.value})}
+                        className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-sm text-white outline-none focus:border-vinotinto-500"
+                      />
+                    </div>
 
-                    {(activeTab !== 'pills' && activeTab !== 'challenges') && (
-                      <div className="space-y-2">
-                        <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">Imagen Principal</label>
-                        <div className="flex gap-4">
-                          <div className="flex-1">
-                            <input 
-                              type="file"
-                              accept="image/*"
-                              onChange={handleImageUpload}
-                              className="hidden"
-                              id="image-upload"
-                            />
-                            <label 
-                              htmlFor="image-upload"
-                              className={`w-full flex items-center justify-center gap-3 px-6 py-4 bg-white/5 border border-dashed border-white/20 rounded-2xl cursor-pointer hover:bg-white/10 transition-all ${uploading ? 'opacity-50 cursor-wait' : ''}`}
-                            >
-                              {uploading ? <Loader2 className="animate-spin text-gold" size={18} /> : <ImageIcon className="text-gray-400" size={18} />}
-                              <span className="text-[10px] font-black text-white uppercase tracking-widest">
-                                {uploading ? 'Subiendo...' : formData.image_url ? 'Cambiar Imagen' : 'Seleccionar desde PC'}
-                              </span>
-                            </label>
-                          </div>
-                          {formData.image_url && (
-                            <div className="w-14 h-14 rounded-xl overflow-hidden border border-white/10">
-                              <img src={formData.image_url} alt="Preview" className="w-full h-full object-cover" />
-                            </div>
-                          )}
+                    <div className="space-y-2">
+                      <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">Imagen Principal</label>
+                      <div className="flex gap-4">
+                        <div className="flex-1">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageUpload}
+                            className="hidden"
+                            id="image-upload"
+                          />
+                          <label
+                            htmlFor="image-upload"
+                            className={`w-full flex items-center justify-center gap-3 px-6 py-4 bg-white/5 border border-dashed border-white/20 rounded-2xl cursor-pointer hover:bg-white/10 transition-all ${uploading ? 'opacity-50 cursor-wait' : ''}`}
+                          >
+                            {uploading ? <Loader2 className="animate-spin text-gold" size={18} /> : <ImageIcon className="text-gray-400" size={18} />}
+                            <span className="text-[10px] font-black text-white uppercase tracking-widest">
+                              {uploading ? 'Subiendo...' : formData.image_url ? 'Cambiar Imagen' : 'Seleccionar desde PC'}
+                            </span>
+                          </label>
                         </div>
                         {formData.image_url && (
-                          <p className="text-[8px] text-emerald-500 font-bold uppercase tracking-widest mt-1">✓ Imagen cargada correctamente</p>
+                          <div className="w-14 h-14 rounded-xl overflow-hidden border border-white/10">
+                            <img src={formData.image_url} alt="Preview" className="w-full h-full object-cover" />
+                          </div>
                         )}
                       </div>
-                    )}
+                      {formData.image_url && (
+                        <p className="text-[8px] text-emerald-500 font-bold uppercase tracking-widest mt-1">✓ Imagen cargada correctamente</p>
+                      )}
+                    </div>
 
-                    {(activeTab === 'news' || activeTab === 'events') && (
+                    {activeTab === 'events' && (
                       <div>
                         <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">Fecha del Evento</label>
                         <input 
@@ -552,54 +445,6 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
                           onChange={(e) => setFormData({...formData, event_date: e.target.value})}
                           className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-sm text-white outline-none focus:border-vinotinto-500" 
                         />
-                      </div>
-                    )}
-
-                    {activeTab === 'pills' && (
-                      <>
-                        <div>
-                          <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">Frente (Concepto/Pregunta)</label>
-                          <textarea 
-                            rows={3}
-                            value={formData.description}
-                            onChange={(e) => setFormData({...formData, description: e.target.value})}
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-sm text-white outline-none focus:border-vinotinto-500" 
-                            placeholder="Ej: ¿Qué es un algoritmo?"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">Reverso (Respuesta/Detalle)</label>
-                          <textarea 
-                            rows={4}
-                            value={formData.content}
-                            onChange={(e) => setFormData({...formData, content: e.target.value})}
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-sm text-white outline-none focus:border-vinotinto-500" 
-                            placeholder="Escribe la respuesta o puntos clave aquí..."
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {activeTab === 'challenges' && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">Mes / Año</label>
-                          <input 
-                            value={formData.month_year}
-                            onChange={(e) => setFormData({...formData, month_year: e.target.value})}
-                            placeholder="Ej: Mayo 2026"
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-sm text-white outline-none focus:border-vinotinto-500" 
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">Fecha de Cierre</label>
-                          <input 
-                            type="datetime-local"
-                            value={formData.ends_at}
-                            onChange={(e) => setFormData({...formData, ends_at: e.target.value})}
-                            className="initial-date-picker w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-sm text-white outline-none focus:border-vinotinto-500" 
-                          />
-                        </div>
                       </div>
                     )}
 

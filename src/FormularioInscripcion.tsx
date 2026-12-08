@@ -21,7 +21,7 @@ import {
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { supabase } from './lib/supabaseClient';
-import escudoLogo from './escudo.png';
+import escudoLogo from './escudo.webp';
 
 const FormularioInscripcion = () => {
   const [step, setStep] = useState(1);
@@ -70,11 +70,7 @@ const FormularioInscripcion = () => {
       throw uploadError;
     }
 
-    const { data: { publicUrl } } = supabase.storage
-      .from('enrollments')
-      .getPublicUrl(filePath);
-
-    return publicUrl;
+    return filePath;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

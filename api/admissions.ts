@@ -14,17 +14,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { data, error } = await supabase
+    const admission = { parent_name:parentName, email, phone, student_name:studentName, grade, message:message || null };
+    const { error } = await supabase
       .from('admissions')
-      .insert({
-        parent_name: parentName,
-        email,
-        phone,
-        student_name: studentName,
-        grade,
-        message: message || null
-      })
-      .select();
+      .insert(admission);
 
     if (error) {
       console.error('Error guardando admisión:', error);
@@ -32,9 +25,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Enviar correo de notificación
-    await sendAdmissionEmail(data[0]);
+    await sendAdmissionEmail(admission);
 
-    res.status(201).json({ admission: data[0] });
+    res.status(201).json({ success: true });
   } catch (error) {
     console.error('Error guardando admisión:', error);
     res.status(500).json({ error: 'No se pudo guardar la admisión.' });

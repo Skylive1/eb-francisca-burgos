@@ -1,45 +1,100 @@
 import React, { useState, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { ChevronDown, Calendar as CalendarIcon } from 'lucide-react';
+import { ChevronDown, Calendar as CalendarIcon, Sparkles, BookOpen, Clock } from 'lucide-react';
 import TarjetaClase from '../Dashboard/TarjetaClase';
 import CalendarioEscolar from '../Dashboard/CalendarioEscolar';
 import { supabase } from '../../lib/supabaseClient';
+import { getAvatarInfo, handleAvatarError } from '../../lib/avatarHelper';
 
 /**
  * COMPONENTE: ResumenProfesor (Modernizado)
  * --------------------------------------------------------
  * Vista de inicio del profesor con estética unificada.
  */
-const ResumenProfesor = ({ misClases, onIrAClase, nombreProfesor }) => {
-  const [pendingCount, setPendingCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-
-        const { count: pending } = await supabase
-          .from('enrollments')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'pending');
-        setPendingCount(pending || 0);
-
-      } catch (error) {
-        console.error('Error fetching stats:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStats();
-  }, [misClases]);
+const ResumenProfesor = ({ misClases, onIrAClase, nombreProfesor, avatarUrl, onIrPerfil }) => {
 
   const [calendarioAbierto, setCalendarioAbierto] = useState(false);
 
   return (
     <div className="space-y-8 animate-fade-in relative z-10">
       
+      {/* BANNER DE BIENVENIDA PREMIUM */}
+      <Motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative overflow-hidden rounded-[2.5rem] p-8 md:p-10 border border-white/20 shadow-2xl bg-gradient-to-r from-vinotinto-900 via-slate-900 to-rose-950 text-white"
+      >
+        {/* Adornos de fondo con brillos y desenfoque */}
+        <div className="absolute top-0 right-0 w-80 h-80 bg-gold/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+        <div className="absolute bottom-0 left-10 w-60 h-60 bg-vinotinto/20 rounded-full blur-[80px] translate-y-1/3 pointer-events-none"></div>
+
+        <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
+            {(() => {
+              const teacherAvatar = getAvatarInfo(avatarUrl);
+              return (
+                <button
+                  type="button"
+                  onClick={() => onIrPerfil && onIrPerfil()}
+                  title="Ver mi perfil docente"
+                  className="relative group shrink-0"
+                >
+                  <div className="w-20 h-20 md:w-24 md:h-24 rounded-full overflow-hidden border-4 border-gold/80 bg-white shadow-2xl group-hover:scale-105 transition-transform">
+                    <img
+                      src={teacherAvatar.src}
+                      alt={nombreProfesor || 'Docente'}
+                      onError={handleAvatarError}
+                      className={`w-full h-full ${teacherAvatar.imgClass}`}
+                    />
+                  </div>
+                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-gold text-vinotinto-950 text-[8px] font-black uppercase tracking-widest shadow-md">
+                    Mi Perfil
+                  </span>
+                </button>
+              );
+            })()}
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <span className="bg-gold/20 text-gold px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gold/30 flex items-center gap-1.5 animate-pulse">
+                  <Sparkles className="w-3 h-3 text-gold" /> Panel de Control Docente
+                </span>
+              </div>
+              <h1 className="text-3xl md:text-5xl font-display font-black tracking-tighter uppercase italic leading-none">
+                ¡Bienvenido, <span className="bg-gradient-to-r from-gold via-yellow-200 to-white bg-clip-text text-transparent">{nombreProfesor}</span>! 🎓
+              </h1>
+              <p className="text-sm text-slate-300 max-w-xl font-medium tracking-wide">
+                Es un excelente día para inspirar a tus estudiantes. Tu aula virtual se encuentra lista y configurada para la jornada académica de hoy.
+              </p>
+            </div>
+          </div>
+
+          {/* Estadísticas rápidas / Atajos */}
+          <div className="flex flex-wrap gap-4 self-start xl:self-end">
+            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-4 border border-white/10 flex items-center gap-3.5 hover:bg-white/10 transition-colors">
+              <div className="w-10 h-10 rounded-xl bg-gold/20 flex items-center justify-center text-gold">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="block text-[10px] font-black uppercase text-slate-400 tracking-wider">Materias</span>
+                <span className="text-lg font-black tracking-tighter">{misClases.length} Activas</span>
+              </div>
+            </div>
+
+            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-4 border border-white/10 flex items-center gap-3.5 hover:bg-white/10 transition-colors">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center text-blue-300">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="block text-[10px] font-black uppercase text-slate-400 tracking-wider">Fecha de Hoy</span>
+                <span className="text-xs font-black uppercase tracking-wider italic text-blue-200">
+                  {new Date().toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Motion.div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         
         {/* COLUMNA IZQUIERDA: MATERIAS */}

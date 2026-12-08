@@ -1,0 +1,3 @@
+[functions.aula-segura]
+# La entrada por cédula es pública. Las operaciones administrativas validan el JWT en el servidor.
+verify_jwt = false

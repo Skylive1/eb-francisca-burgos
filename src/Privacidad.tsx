@@ -89,9 +89,6 @@ const Privacidad = () => {
                 <Lock className="text-vinotinto" size={32} />
                 Seguridad de la Información
               </h3>
-              <p className="text-slate-600 leading-relaxed font-medium">
-                Utilizamos tecnologías de cifrado y protocolos de seguridad (SSL/Supabase Auth) para garantizar que sus datos estén protegidos contra accesos no autorizados, alteraciones o divulgación.
-              </p>
             </motion.div>
 
             <motion.div

@@ -41,9 +41,6 @@ import { useGamification } from '../../hooks/useGamification';
 import XPNotification from './XPNotification';
 
 // Import sub-components
-import PildorasConocimiento from './PildorasConocimiento';
-import RetosMensuales from './RetosMensuales';
-import VideotecaWebinars from './VideotecaWebinars';
 
 const VlogEscolar = ({ rol }) => {
   const { addXp } = useGamification();
@@ -125,17 +122,9 @@ const VlogEscolar = ({ rol }) => {
   const [showComments, setShowComments] = useState(false);
 
   // Constants
-  const tabsPrincipales = [
-    { id: "feed", label: "Comunidad", icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: "pildoras", label: "Píldoras", icon: <Lightbulb className="w-4 h-4" /> },
-    { id: "retos", label: "Retos", icon: <Trophy className="w-4 h-4" /> },
-    { id: "videoteca", label: "Videoteca", icon: <Video className="w-4 h-4" /> },
-  ];
-
   const feedTabs = [
     { id: "todos", label: "Para ti" },
     { id: "trending", label: "Trending" },
-    { id: "retos", label: "Retos" },
     { id: "robotica", label: "Robótica" },
     { id: "arte", label: "Arte" },
     { id: "literatura", label: "Literatura" },
@@ -199,115 +188,10 @@ const VlogEscolar = ({ rol }) => {
       alert("Error: " + error.message);
     }
   };
-  // ═══ CUADRO DE HONOR - DATOS REALES ═══
-  const CuadroDeHonor = () => {
-    const [topStudents, setTopStudents] = useState([]);
-    const [loadingHonor, setLoadingHonor] = useState(true);
-
-    useEffect(() => {
-      const fetchTopStudents = async () => {
-        try {
-          const { data, error } = await supabase
-            .from('profiles')
-            .select('id, full_name, avatar_url, xp, level, grade')
-            .eq('role', 'student')
-            .gt('xp', 0)
-            .order('xp', { ascending: false })
-            .limit(5);
-          
-          if (error) throw error;
-          setTopStudents(data || []);
-        } catch (err) {
-          console.error('Error fetching honor board:', err);
-        } finally {
-          setLoadingHonor(false);
-        }
-      };
-      fetchTopStudents();
-    }, []);
-
-    const getMedal = (i) => ['🥇', '🥈', '🥉'][i] || `#${i + 1}`;
-    const getGradient = (i) => [
-      'from-amber-400 to-yellow-500',
-      'from-gray-300 to-gray-400', 
-      'from-orange-400 to-amber-600'
-    ][i] || 'from-slate-400 to-slate-500';
-
-    return (
-      <div className="bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 rounded-[2.5rem] p-8 border-2 border-amber-200/50 shadow-xl shadow-amber-100/30 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl from-gold/20 to-transparent rounded-full blur-2xl -translate-y-1/2 translate-x-1/4"></div>
-        <div className="absolute bottom-0 left-0 w-32 h-32 bg-gradient-to-tr from-amber-200/30 to-transparent rounded-full blur-2xl translate-y-1/2 -translate-x-1/4"></div>
-        
-        <div className="relative z-10">
-          <div className="text-center mb-8">
-            <div className="w-14 h-14 bg-gradient-to-br from-amber-400 to-yellow-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-amber-200/50 rotate-3">
-              <Trophy className="w-7 h-7 text-white drop-shadow-sm" />
-            </div>
-            <h4 className="text-sm font-black text-amber-900 uppercase tracking-[0.15em]">Cuadro de Honor</h4>
-            <p className="text-[9px] font-bold text-amber-600/60 uppercase tracking-widest mt-1">Estudiantes Destacados</p>
-          </div>
-          
-          <div className="space-y-3">
-            {loadingHonor ? (
-              <div className="py-10 text-center">
-                <Loader2 className="w-8 h-8 animate-spin text-amber-400 mx-auto" />
-              </div>
-            ) : topStudents.length === 0 ? (
-              <div className="py-8 text-center">
-                <Trophy className="w-10 h-10 text-amber-200 mx-auto mb-3" />
-                <p className="text-[10px] font-bold text-amber-400 uppercase tracking-widest">¡Sé el primero en ganar XP!</p>
-                <p className="text-[9px] text-amber-400/60 mt-1">Completa píldoras y retos para aparecer aquí</p>
-              </div>
-            ) : topStudents.map((student, i) => (
-              <div 
-                key={student.id}
-                className={`backdrop-blur-sm rounded-2xl border group hover:shadow-md transition-all ${
-                  i === 0 
-                    ? 'bg-white/80 p-5 border-amber-200/50 shadow-sm relative overflow-hidden' 
-                    : 'bg-white/60 p-4 border-gray-200/30'
-                }`}
-              >
-                {i === 0 && <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-bl from-gold/10 to-transparent"></div>}
-                <div className="flex items-center gap-4 relative z-10">
-                  <div className="relative">
-                    {student.avatar_url ? (
-                      <img 
-                        src={student.avatar_url} 
-                        alt="" 
-                        className={`${i === 0 ? 'w-12 h-12' : 'w-10 h-10'} rounded-xl object-cover shadow-md group-hover:scale-110 transition-transform`} 
-                      />
-                    ) : (
-                      <div className={`${i === 0 ? 'w-12 h-12 text-sm' : 'w-10 h-10 text-xs'} bg-gradient-to-br ${getGradient(i)} rounded-xl flex items-center justify-center text-white font-black shadow-md group-hover:scale-110 transition-transform`}>
-                        {student.full_name?.charAt(0) || '?'}
-                      </div>
-                    )}
-                    {i === 0 && <span className="absolute -top-2 -right-2 text-lg">👑</span>}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className={`font-black tracking-tight truncate ${i === 0 ? 'text-sm text-amber-900' : 'text-xs text-gray-800'}`}>
-                      {student.full_name || 'Estudiante'}
-                    </p>
-                    <p className={`text-[9px] font-bold uppercase tracking-widest ${i === 0 ? 'text-amber-600/70' : 'text-gray-400'}`}>
-                      {(student.xp || 0).toLocaleString()} XP {i === 0 ? '• 1er Lugar' : `• Nivel ${student.level || 1}`}
-                    </p>
-                  </div>
-                  <span className={i < 3 ? 'text-xl' : 'text-xs font-black text-gray-300'}>{getMedal(i)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-          
-          <div className="mt-6 pt-5 border-t border-amber-200/50 text-center">
-            <p className="text-[8px] font-black text-amber-600/40 uppercase tracking-[0.2em]">Ranking en tiempo real</p>
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   // Render Sub-sections
   const renderFeed = () => (
-    <div className="flex flex-col lg:flex-row gap-8">
+    <div className="flex flex-col gap-8">
       {/* ── COLUMNA PRINCIPAL (FEED) ── */}
       <div className="flex-1 space-y-8">
         {/* Mini Feed Tabs */}
@@ -519,30 +403,6 @@ const VlogEscolar = ({ rol }) => {
         </div>
       </div>
 
-      {/* ── BARRA LATERAL (WIDGETS) ── */}
-      <aside className="w-full lg:w-[340px] space-y-8">
-        
-        {/* Widget: Cuadro de Honor - DATOS REALES */}
-        <CuadroDeHonor />
-
-        {/* Widget: Sugerencia Píldora */}
-        <div className="bg-vinotinto-50 rounded-[2.5rem] p-8 border border-vinotinto-100">
-          <div className="flex items-center gap-2 mb-4">
-             <Lightbulb className="w-5 h-5 text-vinotinto-800" />
-             <h4 className="text-xs font-black text-vinotinto-900 uppercase tracking-widest">¿Sabías qué?</h4>
-          </div>
-          <p className="text-xs text-vinotinto-800/70 font-medium leading-relaxed mb-6">
-            "Las variables en JavaScript se pueden declarar con 'let' o 'const'. ¿Sabes cuál usar por defecto?"
-          </p>
-          <button 
-            onClick={() => setSeccionActiva("pildoras")}
-            className="flex items-center gap-2 text-[10px] font-black text-vinotinto-800 uppercase tracking-widest group"
-          >
-            Aprender más <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-all" />
-          </button>
-        </div>
-
-      </aside>
     </div>
   );
 
@@ -572,40 +432,10 @@ const VlogEscolar = ({ rol }) => {
         </div>
       )}
 
-      {/* ═══ NAVIGATION TABS (INTEGRATED) ═══ */}
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide mb-12 border-b border-gray-100 pb-4">
-        {tabsPrincipales.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setSeccionActiva(tab.id)}
-            aria-label={`Ir a sección ${tab.label}`}
-            className={`flex items-center gap-2 px-6 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-[0.15em] transition-all whitespace-nowrap active:scale-95 ${
-              seccionActiva === tab.id 
-                ? 'bg-vinotinto-800 text-gold shadow-lg shadow-vinotinto-900/20' 
-                : 'bg-white text-gray-400 hover:text-vinotinto-800 hover:bg-vinotinto-50 border border-gray-100'
-            }`}
-          >
-            {tab.icon}
-            <span>{tab.label}</span>
-          </button>
-        ))}
-      </div>
-
       {/* ═══ MAIN CONTENT RENDER ═══ */}
-      <AnimatePresence mode="wait">
-        <Motion.div
-          key={seccionActiva}
-          initial={{ opacity: 0, x: -10 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: 10 }}
-          transition={{ duration: 0.2 }}
-        >
-          {seccionActiva === "feed" && renderFeed()}
-          {seccionActiva === "pildoras" && <PildorasConocimiento />}
-          {seccionActiva === "retos" && <RetosMensuales />}
-          {seccionActiva === "videoteca" && <VideotecaWebinars />}
-        </Motion.div>
-      </AnimatePresence>
+      <div className="w-full">
+        {renderFeed()}
+      </div>
 
       <XPNotification {...toast} onComplete={() => setToast({ ...toast, show: false })} />
 

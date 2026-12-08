@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, HelpCircle, CheckCircle2, Loader2, Send, RotateCcw, Target, Brain, XCircle, ArrowRight, PenLine } from 'lucide-react';
-import { groqService } from '../../lib/groqService';
+import { geminiService } from '../../lib/geminiService';
 
 const IAChallengeGenerator = () => {
   const [modo, setModo] = useState(null); // null = selección, 'ia', 'manual'
@@ -24,7 +24,7 @@ const IAChallengeGenerator = () => {
     setResultado(null);
     setSeleccionada(null);
     setMostrarExplicacion(false);
-    const data = await groqService.generateTeacherChallenge(tema);
+    const data = await geminiService.generateTeacherChallenge(tema);
     if (data) setResultado(data);
     setCargando(false);
   };
@@ -35,7 +35,7 @@ const IAChallengeGenerator = () => {
     setResultado(null);
     setSeleccionada(null);
     setMostrarExplicacion(false);
-    groqService.generateTeacherChallenge(t).then(data => {
+    geminiService.generateTeacherChallenge(t).then(data => {
       if (data) setResultado(data);
       setCargando(false);
     });
@@ -266,7 +266,7 @@ const IAChallengeGenerator = () => {
                 ← Volver
               </button>
               <div className="flex items-center gap-3">
-                <span className="text-[11px] text-gray-400 font-bold uppercase tracking-widest">Llama 3.3</span>
+                <span className="text-[11px] text-gray-400 font-bold uppercase tracking-widest">Google Gemini</span>
                 <button 
                   type="submit"
                   disabled={!tema.trim()}

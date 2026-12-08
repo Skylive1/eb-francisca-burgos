@@ -12,8 +12,11 @@ import {
   ChevronRight,
   ArrowRight
 } from 'lucide-react';
-import franciscaImg from './imagenes/francisca_delmoral.png';
-
+import franciscaImg from './imagenes/francisca_delmoral.webp';
+import videoDeportes from './Video/deportes.mp4';
+import imgPasillo from './imagenes/campus/pasillo.jpg';
+import imgRecreo from './imagenes/campus/recreo.jpg';
+import imgCafetin from './imagenes/campus/cafetin.jpg';
 const Nosotros = () => {
   return (
     <>
@@ -104,20 +107,17 @@ const Nosotros = () => {
           <div className="grid md:grid-cols-3 gap-8">
             {[
               {
-                Icon: Shield,
-                iconColor: "text-gold",
+                icon: <Shield className="text-gold" />,
                 title: "Misión",
                 desc: "Formar integralmente a niños, niñas y adolescentes, basándonos en principios éticos, pedagógicos e innovadores, para desarrollar ciudadanos comprometidos con el progreso de la nación."
               },
               {
-                Icon: Target,
-                iconColor: "text-vinotinto",
+                icon: <Target className="text-vinotinto" />,
                 title: "Visión",
                 desc: "Ser la institución educativa líder y de vanguardia en la región, reconocida por su excelencia académica, formación en valores y la integración tecnológica en sus procesos de aprendizaje."
               },
               {
-                Icon: Award,
-                iconColor: "text-gold",
+                icon: <Award className="text-gold" />,
                 title: "Valores",
                 desc: "Nuestros pilares son la Disciplina, la Responsabilidad, el Respeto, la Honestidad y la Solidaridad, cimientos sobre los cuales construimos el carácter de nuestros estudiantes."
               }
@@ -131,7 +131,7 @@ const Nosotros = () => {
                 className="bg-white p-10 rounded-[2.5rem] border border-slate-100 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.05)] group hover:shadow-2xl hover:-translate-y-2 transition-all duration-500"
               >
                 <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-500">
-                  <item.Icon size={32} className={item.iconColor} />
+                  {React.cloneElement(item.icon as any, { size: 32 })}
                 </div>
                 <h4 className="text-2xl font-display font-black text-slate-900 tracking-tighter mb-4 uppercase italic">{item.title}</h4>
                 <p className="text-slate-500 font-medium leading-relaxed italic">{item.desc}</p>
@@ -192,9 +192,6 @@ const Nosotros = () => {
               <p className="text-white/40 text-lg font-medium leading-relaxed mb-8">
                 Nuestro PEIC se enfoca en el fortalecimiento de la lectura y escritura como herramientas fundamentales para el pensamiento crítico, articulado con el desarrollo sustentable del Municipio Dabajuro.
               </p>
-              <button className="flex items-center gap-4 text-gold font-black uppercase tracking-[0.2em] text-sm group">
-                Descargar Documento PEIC <ArrowRight size={18} className="group-hover:translate-x-2 transition-transform" />
-              </button>
             </motion.div>
           </div>
         </div>
@@ -212,27 +209,45 @@ const Nosotros = () => {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:h-[600px]">
             <div className="col-span-2 row-span-2 relative group overflow-hidden rounded-[2.5rem]">
-              <div className="absolute inset-0 bg-vinotinto/20 group-hover:bg-transparent transition-all duration-700 z-10"></div>
-              <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-300">
-                <Globe size={80} />
-              </div>
-              <div className="absolute bottom-10 left-10 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
-                <p className="text-white font-display font-black text-2xl tracking-tighter italic">Áreas Deportivas</p>
-              </div>
-            </div>
-            <div className="relative group overflow-hidden rounded-[2.5rem]">
-               <div className="w-full h-full bg-slate-50 flex items-center justify-center text-slate-200">
-                <BookOpen size={40} />
-              </div>
-            </div>
-            <div className="relative group overflow-hidden rounded-[2.5rem]">
-               <div className="w-full h-full bg-slate-50 flex items-center justify-center text-slate-200">
-                <Users size={40} />
+              <div className="absolute inset-0 bg-vinotinto/40 group-hover:bg-vinotinto/10 transition-all duration-700 z-10 pointer-events-none"></div>
+              <video
+                src={videoDeportes}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                className="w-full h-full object-cover absolute inset-0 z-0 scale-105 group-hover:scale-100 transition-transform duration-1000"
+              />
+              <div className="absolute bottom-10 left-10 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                <p className="text-white font-display font-black text-3xl md:text-4xl tracking-tighter italic drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]">Áreas Deportivas</p>
+                <div className="w-12 h-1 bg-gold mt-3 rounded-full"></div>
               </div>
             </div>
-            <div className="col-span-2 relative group overflow-hidden rounded-[2.5rem]">
-               <div className="w-full h-full bg-slate-50 flex items-center justify-center text-slate-200">
-                <Globe size={40} />
+            <div className="relative group overflow-hidden rounded-[2.5rem] shadow-lg">
+              <div className="absolute inset-0 bg-vinotinto/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-10 pointer-events-none"></div>
+              <img src={imgPasillo} alt="Aulas y Pasillos" loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+              <div className="absolute bottom-6 left-6 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                <p className="text-white font-display font-black text-xl md:text-2xl tracking-tighter italic drop-shadow-md">Áreas Académicas</p>
+                <div className="w-8 h-1 bg-gold mt-2 rounded-full"></div>
+              </div>
+            </div>
+
+            <div className="relative group overflow-hidden rounded-[2.5rem] shadow-lg">
+              <div className="absolute inset-0 bg-vinotinto/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-10 pointer-events-none"></div>
+              <img src={imgRecreo} alt="Zonas de Recreo" loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+              <div className="absolute bottom-6 left-6 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                <p className="text-white font-display font-black text-xl md:text-2xl tracking-tighter italic drop-shadow-md">Convivencia Escolar</p>
+                <div className="w-8 h-1 bg-gold mt-2 rounded-full"></div>
+              </div>
+            </div>
+
+            <div className="col-span-2 relative group overflow-hidden rounded-[2.5rem] shadow-lg">
+              <div className="absolute inset-0 bg-vinotinto/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-10 pointer-events-none"></div>
+              <img src={imgCafetin} alt="Cafetín Escolar" loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 object-center" />
+              <div className="absolute bottom-6 left-6 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                <p className="text-white font-display font-black text-2xl md:text-3xl tracking-tighter italic drop-shadow-md">Cafetín Escolar</p>
+                <div className="w-10 h-1 bg-gold mt-2 rounded-full"></div>
               </div>
             </div>
           </div>

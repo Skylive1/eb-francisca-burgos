@@ -1,0 +1,30 @@
+flowchart TD
+  A([Inicio]) --> B[Ingresar correo o cédula y contraseña]
+  B --> C{¿Sesión y perfil válidos?}
+  C -- No --> D[Denegar acceso] --> B
+  C -- Sí --> E{Consultar rol}
+  E -- Estudiante --> F[Abrir materia inscrita y registrar acceso]
+  F --> G[Consultar recurso y registrar vista]
+  G --> H{Tipo de recurso}
+  H -- Material --> I[Estudiar]
+  H -- Tarea --> J[Entregar archivo privado]
+  H -- Cuestionario --> K[Responder y registrar intento]
+  E -- Docente --> L[Seleccionar materia asignada]
+  L --> M[Publicar temas y actividades]
+  M --> N[Revisar entregas]
+  J -. Entrega .-> N
+  N --> O[Guardar nota, aviso y auditoría en una transacción]
+  O --> P[Consultar seguimiento del grupo]
+  O -. Aviso .-> Q[Consultar resultados]
+  K --> Q
+  E -- Administración --> R[Gestionar cuentas, materias y matrículas]
+  R --> S[Supervisar aula y revisar solicitudes]
+  S --> T{¿Autorizar cambio?}
+  T -- Sí --> U[Actualizar credencial y resolver solicitud]
+  T -- No --> V[Registrar rechazo]
+  U --> W[Notificar y auditar]
+  V --> W
+  W --> X([Cerrar sesión])
+  I --> X
+  Q --> X
+  P --> X

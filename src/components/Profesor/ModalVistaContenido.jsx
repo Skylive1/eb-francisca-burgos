@@ -1,7 +1,10 @@
+import { openPrivate } from '../../lib/supabaseClient';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../../lib/supabaseClient';
+import { logAuditEvent } from '../../lib/auditService';
+import { registrarVistaContenido } from '../../lib/trackingService';
 import { 
   X, Calendar, Clock, UploadCloud, ChevronDown, ChevronUp, User, 
   CheckCircle2, AlertCircle, Play, FileText, DownloadCloud, Link, 
@@ -9,7 +12,7 @@ import {
   HelpCircle, ChevronLeft, ChevronRight, Trash2
 } from 'lucide-react';
 
-const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, professorId, isStudentView = false }) => {
+const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, professorId, isStudentView = false, trackStudentView = false }) => {
   const [showStudents, setShowStudents] = useState(false);
   const [students, setStudents] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -29,6 +32,10 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadError, setUploadError] = useState('');
 
+  // Estados para Calificación de Tareas (Profesor)
+  const [gradingDrafts, setGradingDrafts] = useState({});
+  const [savingGradeId, setSavingGradeId] = useState(null);
+
   // Estados para Reportes de Problemas
   const [reportIssue, setReportIssue] = useState('');
   const [reportDescription, setReportDescription] = useState('');
@@ -43,7 +50,6 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
 
       const { error } = await supabase.from('classroom_reports').insert({
         student_id: user.id,
-        professor_id: professorId,
         class_id: claseId,
         item_id: item.id,
         item_title: item.title,
@@ -75,6 +81,15 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
       
       if (isStudentView) {
         checkStudentStatus();
+        if (trackStudentView && claseId && item.id) {
+          const tipoTrack =
+            item.type === 'cuestionario'
+              ? 'cuestionario'
+              : item.itemType === 'tarea'
+                ? 'tarea'
+                : 'material';
+          registrarVistaContenido(claseId, item.id, tipoTrack);
+        }
       }
       
       // Inicializar cuestionario si es el caso
@@ -173,20 +188,27 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
     const score = Math.round((correctas / preguntas.length) * 100);
     setQuizResults({ score, correctas, total: preguntas.length, detalles });
 
-    if (isStudentView) {
+    if (isStudentView && trackStudentView) {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-          await supabase.from('quiz_attempts').insert({
+          const { error: attemptError } = await supabase.from('quiz_attempts').insert({
             quiz_id: item.id,
             student_id: user.id,
             score,
             correct_answers: correctas,
             answers_data: detalles
           });
+          if (attemptError) throw attemptError;
+          await logAuditEvent({
+            action: 'completar_cuestionario',
+            entity: 'quiz_attempts',
+            entityId: item.id,
+            details: `Completó cuestionario "${item.title}" (${score}%)`,
+          });
         }
       } catch (error) {
-        console.error("Error saving quiz attempt:", error);
+        alert('El resultado del cuestionario no se guardó. Informa al docente.');
       }
     }
   };
@@ -211,14 +233,10 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
 
       if (uploadError) throw uploadError;
 
-      const { data: publicUrlData } = supabase.storage
-        .from('task-submissions')
-        .getPublicUrl(fileName);
-
       const submissionData = {
         task_id: item.id,
         student_id: user.id,
-        file_url: publicUrlData.publicUrl,
+        file_url: fileName,
         file_name: file.name
       };
 
@@ -227,6 +245,13 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
         .insert(submissionData);
 
       if (insertError) throw insertError;
+
+      await logAuditEvent({
+        action: 'entregar_tarea',
+        entity: 'task_submissions',
+        entityId: item.id,
+        details: `Entregó archivo "${file.name}" en "${item.title}"`,
+      });
 
       setStudentSubmission(submissionData);
     } catch (error) {
@@ -269,9 +294,12 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
         let statusIcon = null;
 
         if (hasSubmitted) {
-          statusText = item.type === 'cuestionario' ? 'Completado' : 'Entregado';
-          statusColor = 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20';
-          statusIcon = <CheckCircle2 size={14} className="text-emerald-500" />;
+          const isGraded = item.type !== 'cuestionario' && (submission.status === 'calificado' || submission.score !== null);
+          statusText = item.type === 'cuestionario' ? 'Completado' : (isGraded ? 'Calificado' : 'Entregado');
+          statusColor = isGraded
+            ? 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20'
+            : 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20';
+          statusIcon = <CheckCircle2 size={14} className={isGraded ? 'text-indigo-500' : 'text-emerald-500'} />;
         } else {
           statusText = item.type === 'cuestionario' ? 'Sin realizar' : 'Falta por entregar';
           statusColor = 'text-slate-500 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700';
@@ -287,16 +315,65 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
           statusIcon,
           date: hasSubmitted ? new Date(submission.created_at).toLocaleDateString() : '--/--/----',
           time: hasSubmitted ? new Date(submission.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--',
-          score: hasSubmitted ? (submission.score || 0) : null,
+          score: hasSubmitted && submission.score !== null && submission.score !== undefined ? submission.score : null,
+          feedback: hasSubmitted ? (submission.feedback || '') : '',
+          submissionId: hasSubmitted ? submission.id : null,
+          fileUrl: hasSubmitted ? (submission.file_url || '') : '',
+          fileName: hasSubmitted ? (submission.file_name || 'Archivo entregado') : '',
           submissionData: submission // Guardamos todo por si acaso
         };
       });
 
+      const initialDrafts = {};
+      studentList.forEach(s => {
+        if (s.submissionId) {
+          initialDrafts[s.submissionId] = {
+            score: s.score !== null ? String(s.score) : '',
+            feedback: s.feedback || ''
+          };
+        }
+      });
+      setGradingDrafts(initialDrafts);
       setStudents(studentList);
     } catch (err) {
       console.error("Error al cargar estudiantes:", err);
     } finally {
       setLoadingStudents(false);
+    }
+  };
+
+  const handleSaveTaskGrade = async (student) => {
+    if (!student.submissionId) return;
+    const draft = gradingDrafts[student.submissionId] || {};
+    const maxPts = item.points || 20;
+    const parsedScore = draft.score === '' || draft.score === undefined ? null : Math.round(Number(draft.score));
+
+    if (parsedScore === null || isNaN(parsedScore) || parsedScore < 0 || parsedScore > maxPts) {
+      alert(`Ingresa una calificación válida entre 0 y ${maxPts}.`);
+      return;
+    }
+
+    setSavingGradeId(student.submissionId);
+    try {
+      const feedbackText = (draft.feedback || '').trim();
+      const { error } = await supabase
+        .from('task_submissions')
+        .update({
+          score: parsedScore,
+          feedback: feedbackText || null,
+          status: 'calificado'
+        })
+        .eq('id', student.submissionId).select('id').single();
+
+      if (error) throw error;
+      // PostgreSQL registra el aviso y la auditoría en la misma transacción.
+      await fetchStudents();
+      alert(`✅ Calificación guardada para ${student.name}`);
+    } catch (err) {
+      console.error('Error al guardar calificación:', err);
+      alert('❌ No se pudo guardar la calificación: ' + err.message);
+    } finally {
+      setSavingGradeId(null);
     }
   };
 
@@ -604,20 +681,21 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                
                                <div className="flex flex-wrap items-center justify-center gap-4">
                                  <a 
-                                   href={studentSubmission.file_url} 
+                                   href="#" onClick={e=>openPrivate(e,'task-submissions',studentSubmission.file_url)}
                                    target="_blank" 
                                    rel="noreferrer" 
                                    className="px-8 py-4 bg-white text-emerald-600 text-[10px] font-black uppercase tracking-widest rounded-2xl shadow-sm border border-emerald-100 hover:scale-105 transition-all"
                                  >
                                    🔍 Ver Entrega
                                  </a>
-                                 <button
+                                 {studentSubmission.score == null && <button
                                    onClick={async () => {
                                      if (window.confirm("¿Deseas eliminar esta entrega para subir otra?")) {
                                        try {
                                          const { data: { user } } = await supabase.auth.getUser();
                                          if (!user) return;
-                                         await supabase.from('task_submissions').delete().eq('task_id', item.id).eq('student_id', user.id);
+                                         const {error}=await supabase.from('task_submissions').delete().eq('task_id', item.id).eq('student_id', user.id).select('id').single();
+                                         if(error){ alert('No se pudo retirar la entrega. Actualiza la materia.'); return; }
                                          setStudentSubmission(null);
                                        } catch (e) { console.error(e); }
                                      }
@@ -625,8 +703,19 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                    className="px-8 py-4 bg-rose-500 text-white text-[10px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-rose-500/20 hover:bg-rose-600 hover:scale-105 transition-all"
                                  >
                                    🗑️ Eliminar y Reenviar
-                                 </button>
+                                 </button>}
                                </div>
+                               {(studentSubmission.score !== null && studentSubmission.score !== undefined) && (
+                                 <div className="mt-6 w-full max-w-md p-5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 text-left space-y-2">
+                                   <div className="flex items-center justify-between">
+                                     <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-300">Calificación Docente</span>
+                                     <span className="px-3 py-1 rounded-xl bg-indigo-600 text-white text-xs font-black">{studentSubmission.score} / {item.points || 20} PTS</span>
+                                   </div>
+                                   {studentSubmission.feedback && (
+                                     <p className="text-xs font-medium italic text-slate-600 dark:text-slate-300">"{studentSubmission.feedback}"</p>
+                                   )}
+                                 </div>
+                               )}
                             </div>
                           ) : (
 
@@ -725,66 +814,128 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                      ) : (
                                         <div className="space-y-3">
                                            {sortedStudents.map(student => (
-                                              <div key={student.id} className={`flex items-center justify-between p-5 pl-8 rounded-[2rem] border transition-all hover:-translate-y-1 ${isDarkMode ? 'bg-slate-900/50 border-slate-800 hover:bg-slate-800 hover:shadow-2xl shadow-black/20' : 'bg-white border-slate-100 hover:shadow-2xl shadow-slate-200/50'}`}>
-                                                 <div className="flex items-center gap-6">
-                                                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-black text-white shadow-xl ${student.hasSubmitted ? 'bg-gradient-to-br from-indigo-500 to-indigo-700 shadow-indigo-500/20' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
-                                                       {student.name.charAt(0)}
+                                              <div key={student.id} className={`flex flex-col gap-4 p-5 pl-8 rounded-[2rem] border transition-all ${isDarkMode ? 'bg-slate-900/50 border-slate-800 hover:bg-slate-800 hover:shadow-2xl shadow-black/20' : 'bg-white border-slate-100 hover:shadow-2xl shadow-slate-200/50'}`}>
+                                                <div className="flex items-center justify-between gap-4 flex-wrap">
+                                                  <div className="flex items-center gap-6">
+                                                     <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-black text-white shadow-xl ${student.hasSubmitted ? 'bg-gradient-to-br from-indigo-500 to-indigo-700 shadow-indigo-500/20' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                                                        {student.name.charAt(0)}
+                                                     </div>
+                                                     <div>
+                                                        <h5 className={`font-black text-lg uppercase tracking-tighter ${isDarkMode ? 'text-slate-100' : 'text-slate-800'}`}>{student.name}</h5>
+                                                        {student.hasSubmitted ? (
+                                                           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{student.date} • {student.time}</p>
+                                                        ) : (
+                                                           <p className="text-[10px] font-black text-rose-500/60 uppercase tracking-widest mt-1 italic">Sin actividad registrada</p>
+                                                        )}
+                                                     </div>
+                                                  </div>
+                                                  <div className="flex items-center gap-4 flex-wrap">
+                                                     {item.type === 'cuestionario' && student.score !== null && (
+                                                       <div className={`px-6 py-2.5 rounded-2xl text-sm font-black shadow-lg ${student.score >= 50 ? 'bg-emerald-500 text-white shadow-emerald-500/20' : 'bg-rose-500 text-white shadow-rose-500/20'}`}>
+                                                          {student.score}%
+                                                       </div>
+                                                     )}
+                                                     {item.type !== 'cuestionario' && student.score !== null && (
+                                                       <div className="px-4 py-2 rounded-2xl text-xs font-black bg-indigo-600 text-white shadow-lg shadow-indigo-600/20">
+                                                         {student.score}/{item.points || 20} PTS
+                                                       </div>
+                                                     )}
+                                                     <div className={`hidden md:flex items-center gap-2 px-4 py-2.5 rounded-xl border ${student.statusColor}`}>
+                                                        {student.statusIcon}
+                                                        <span className="text-[10px] font-black uppercase tracking-widest">{student.statusText}</span>
+                                                     </div>
+                                                     {item.type !== 'cuestionario' && student.hasSubmitted && student.fileUrl && (
+                                                       <a
+                                                         href="#" onClick={e=>openPrivate(e,'task-submissions',student.fileUrl)}
+                                                         target="_blank"
+                                                         rel="noopener noreferrer"
+                                                         className="px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 text-[10px] font-black uppercase tracking-widest flex items-center gap-2 hover:bg-emerald-500 hover:text-white transition-all"
+                                                       >
+                                                         <DownloadCloud size={14} /> Ver Archivo
+                                                       </a>
+                                                     )}
+                                                     {item.type === 'cuestionario' && student.hasSubmitted && (
+                                                       <div className="flex gap-2">
+                                                         <button
+                                                           onClick={() => setSelectedStudentResult(student)}
+                                                           className="w-14 h-14 rounded-2xl flex items-center justify-center bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 hover:bg-indigo-500 hover:text-white transition-all shadow-sm group"
+                                                           title="Ver detalle de respuestas"
+                                                         >
+                                                            <CheckCircle2 size={24} className="group-hover:rotate-12 transition-transform" />
+                                                         </button>
+
+                                                         <button
+                                                           onClick={async () => {
+                                                             if (window.confirm(`¿Estás seguro de eliminar el intento de ${student.name}? Esto le permitirá volver a realizar el cuestionario.`)) {
+                                                               try {
+                                                                 const { error } = await supabase
+                                                                   .from('quiz_attempts')
+                                                                   .delete()
+                                                                   .eq('quiz_id', item.id)
+                                                                   .eq('student_id', student.id);
+
+                                                                 if (error) throw error;
+                                                                 fetchStudents(); // Recargar lista
+                                                               } catch (err) {
+                                                                 console.error("Error al borrar intento:", err);
+                                                                 alert("No se pudo eliminar el registro.");
+                                                               }
+                                                             }
+                                                           }}
+                                                           className="w-14 h-14 rounded-2xl flex items-center justify-center bg-rose-50 dark:bg-rose-900/30 text-rose-500 hover:bg-rose-500 hover:text-white transition-all shadow-sm group"
+                                                           title="Eliminar intento y dar otra oportunidad"
+                                                         >
+                                                            <Trash2 size={24} className="group-hover:scale-110 transition-transform" />
+                                                         </button>
+                                                       </div>
+                                                     )}
+                                                  </div>
+                                                </div>
+
+                                                {/* PANEL DE EVALUACIÓN Y FEEDBACK DE TAREA PARA EL DOCENTE */}
+                                                {item.type !== 'cuestionario' && student.hasSubmitted && student.submissionId && (
+                                                  <div className={`pt-4 border-t flex flex-col md:flex-row items-stretch md:items-center gap-3 ${isDarkMode ? 'border-slate-800' : 'border-slate-100'}`}>
+                                                    <div className="flex items-center gap-2 shrink-0">
+                                                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Nota (0-{item.points || 20}):</label>
+                                                      <input
+                                                        type="number"
+                                                        min={0}
+                                                        max={item.points || 20}
+                                                        value={gradingDrafts[student.submissionId]?.score ?? ''}
+                                                        onChange={(e) => setGradingDrafts(prev => ({
+                                                          ...prev,
+                                                          [student.submissionId]: {
+                                                            ...(prev[student.submissionId] || {}),
+                                                            score: e.target.value
+                                                          }
+                                                        }))}
+                                                        placeholder="0"
+                                                        className={`w-20 px-3 py-2 rounded-xl border text-xs font-black text-center outline-none focus:border-indigo-500 ${isDarkMode ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                                                      />
                                                     </div>
-                                                    <div>
-                                                       <h5 className={`font-black text-lg uppercase tracking-tighter ${isDarkMode ? 'text-slate-100' : 'text-slate-800'}`}>{student.name}</h5>
-                                                       {student.hasSubmitted ? (
-                                                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{student.date} • {student.time}</p>
-                                                       ) : (
-                                                          <p className="text-[10px] font-black text-rose-500/60 uppercase tracking-widest mt-1 italic">Sin actividad registrada</p>
-                                                       )}
-                                                    </div>
-                                                 </div>
-                                                 <div className="flex items-center gap-5">
-                                                    {item.type === 'cuestionario' && student.score !== null && (
-                                                      <div className={`px-6 py-2.5 rounded-2xl text-sm font-black shadow-lg ${student.score >= 50 ? 'bg-emerald-500 text-white shadow-emerald-500/20' : 'bg-rose-500 text-white shadow-rose-500/20'}`}>
-                                                         {student.score}%
-                                                      </div>
-                                                    )}
-                                                    <div className={`hidden md:flex items-center gap-2 px-4 py-2.5 rounded-xl border ${student.statusColor}`}>
-                                                       {student.statusIcon}
-                                                       <span className="text-[10px] font-black uppercase tracking-widest">{student.statusText}</span>
-                                                    </div>
-                                                    {item.type === 'cuestionario' && student.hasSubmitted && (
-                                                      <div className="flex gap-2">
-                                                        <button 
-                                                          onClick={() => setSelectedStudentResult(student)}
-                                                          className="w-14 h-14 rounded-2xl flex items-center justify-center bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 hover:bg-indigo-500 hover:text-white transition-all shadow-sm group" 
-                                                          title="Ver detalle de respuestas"
-                                                        >
-                                                           <CheckCircle2 size={24} className="group-hover:rotate-12 transition-transform" />
-                                                        </button>
-                                                        
-                                                        <button 
-                                                          onClick={async () => {
-                                                            if (window.confirm(`¿Estás seguro de eliminar el intento de ${student.name}? Esto le permitirá volver a realizar el cuestionario.`)) {
-                                                              try {
-                                                                const { error } = await supabase
-                                                                  .from('quiz_attempts')
-                                                                  .delete()
-                                                                  .eq('quiz_id', item.id)
-                                                                  .eq('student_id', student.id);
-                                                                
-                                                                if (error) throw error;
-                                                                fetchStudents(); // Recargar lista
-                                                              } catch (err) {
-                                                                console.error("Error al borrar intento:", err);
-                                                                alert("No se pudo eliminar el registro.");
-                                                              }
-                                                            }
-                                                          }}
-                                                          className="w-14 h-14 rounded-2xl flex items-center justify-center bg-rose-50 dark:bg-rose-900/30 text-rose-500 hover:bg-rose-500 hover:text-white transition-all shadow-sm group" 
-                                                          title="Eliminar intento y dar otra oportunidad"
-                                                        >
-                                                           <Trash2 size={24} className="group-hover:scale-110 transition-transform" />
-                                                        </button>
-                                                      </div>
-                                                    )}
-                                                 </div>
+                                                    <input
+                                                      type="text"
+                                                      value={gradingDrafts[student.submissionId]?.feedback ?? ''}
+                                                      onChange={(e) => setGradingDrafts(prev => ({
+                                                        ...prev,
+                                                        [student.submissionId]: {
+                                                          ...(prev[student.submissionId] || {}),
+                                                          feedback: e.target.value
+                                                        }
+                                                      }))}
+                                                      placeholder="Retroalimentación para el estudiante (opcional)..."
+                                                      className={`flex-1 px-4 py-2 rounded-xl border text-xs font-medium outline-none focus:border-indigo-500 ${isDarkMode ? 'bg-slate-950 border-slate-700 text-white placeholder:text-slate-500' : 'bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400'}`}
+                                                    />
+                                                    <button
+                                                      type="button"
+                                                      disabled={savingGradeId === student.submissionId}
+                                                      onClick={() => handleSaveTaskGrade(student)}
+                                                      className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black uppercase tracking-widest transition-all shadow-md disabled:opacity-50 shrink-0"
+                                                    >
+                                                      {savingGradeId === student.submissionId ? 'Guardando...' : 'Guardar Nota'}
+                                                    </button>
+                                                  </div>
+                                                )}
                                               </div>
                                            ))}
                                            {sortedStudents.length === 0 && (
