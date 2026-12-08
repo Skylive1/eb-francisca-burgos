@@ -1,51 +1,31 @@
-# Diagramas verificados de la plataforma escolar
+# Diagramas del colegio · 8 de diciembre de 2026
 
-U.E.P. Francisca Elena Burgos · 8 de diciembre de 2026 · [Código examinado](https://github.com/Skylive1/eb-francisca-burgos/tree/a738ad3) · [Sitio comprobado](https://eb-francisca-burgos.vercel.app/)
+Para ver el sistema en conjunto, abre el **[modelo entidad–relación del proyecto](Modelo-tecnico.pdf)**. Reúne las 24 entidades y las 27 referencias identificadas en las operaciones comprobadas. Seis tablas aparecen separadas porque carecen de relaciones declaradas con las demás en este modelo. La revisión corresponde al código `d2434be`.
 
-## Qué se puede demostrar en el portal
+[Descargar el paquete completo](Diagramas.zip) · [Consultar la evidencia de las 46 fichas anteriores](Verificacion.pdf)
 
-- [Flujos observados en producción](Flujos-por-modulo.pdf) · [Editar en draw.io](Flujos-por-modulo.drawio)
-- [Modelo de datos del alcance público](Modelo-general.pdf) · [PNG](Modelo-general.png) · [SVG](Modelo-general.svg) · [draw.io](Modelo-general.drawio) · [Mermaid](Modelo-general.mmd)
-- [Verificación de las 46 fichas anteriores](Verificacion.pdf) · [Detalle por ficha](fuentes/revision.txt)
-- [Descargar todo](Diagramas.zip), incluidos los diagramas individuales en PDF, PNG y Mermaid.
+## Flujos por módulo
 
-Se usó el sitio publicado sin credenciales de usuarios reales. Las cinco fichas P terminan en el último paso observado. No equivalen a cinco módulos completos. La ausencia de una función de este grupo puede significar que requiere una cuenta, que falló una prueba o que no se encontró una ruta activa. El informe distingue los motivos.
-
-| Ficha | Evidencia |
-| --- | --- |
-| P01 | Cargaron Inicio, Academia, Nosotros, Términos y Privacidad. |
-| P02 | La portada mostró su sección de novedades. Las consultas de Home.tsx a school_news y school_events respondieron 200 y cero filas. El código usa contenido de respaldo en ese caso. |
-| P03 | El formulario vacío no avanzó. Con datos ficticios válidos pasó de alumno a representante. Se detuvo antes de subir archivos o enviar la inscripción. |
-| P04 | El portal rechazó un correo ficticio y una contraseña inválida. No se verificó el ingreso correcto. |
-| P05 | Sin sesión, /dashboard y /profesor terminaron en /portal. La ruta /admin terminó en /admin-login. |
-
-El modelo público tiene dos tablas sin relación física entre ellas. La navegación informativa usa contenido del sitio. El paso de inscripción observado aún no persiste una fila. Las pruebas de acceso no demostraron una lectura de perfiles. Añadir una relación entre estas pantallas inventaría un vínculo de base de datos.
-
-## Modelo general de las operaciones comprobadas en Supabase
-
-- [Modelo técnico de 22 entidades y 27 referencias](Modelo-tecnico.pdf) · [PNG](Modelo-tecnico.png) · [SVG](Modelo-tecnico.svg) · [draw.io](Modelo-tecnico.drawio) · [Mermaid](Modelo-tecnico.mmd)
-- [14 flujos de operaciones SQL](Operaciones-SQL.pdf) · [Editar en draw.io](Operaciones-SQL.drawio)
-- [Diccionario de las tablas del anexo](Diccionario-de-datos.pdf)
-
-Las dos tablas públicas también aparecen en este modelo. Los recuentos se solapan. Cada entidad participa en una operación probada o en su identidad y cada referencia procede de pg_constraint. Se agrupan las restricciones repetidas. Los campos describen el esquema y su inclusión no implica haber ensayado cada columna.
-
-Se ejecutaron dos bloques de prueba con identificadores aleatorios, identidades temporales y roles anon o authenticated. Se fijó el sujeto de la sesión para simular estudiante, docente y administración. Cada bloque registró los resultados por operación y terminó con una excepción deliberada para revertir los cambios. No se usaron cuentas personales ni se conservaron filas de prueba. Estas pruebas se realizaron por debajo de la interfaz, sin validar archivos, entrega de correos, sincronización en tiempo real ni el funcionamiento completo de los paneles.
-
-## Fallos reproducidos
-
-| Área | Prueba y resultado | Qué falta antes de incorporarla |
+| Documento | Alcance | Editable |
 | --- | --- | --- |
-| Admisiones y contacto | Los formularios se muestran. POST con JSON vacío a /api/admissions y /api/contact devolvió 500 FUNCTION_INVOCATION_FAILED. El código prevé 400. | Revisar los registros de Vercel, repetir la validación y ensayar un envío autorizado. |
-| API de noticias | GET /api/news devolvió el mismo 500. La portada consulta Supabase directamente. | Verificar la función por separado. |
-| Mis clases y Control Clases | La consulta classes con select=*,profiles(full_name) devolvió HTTP 300 PGRST201. PostgREST encontró la relación del instructor y otra a través de student_class_access. | Especificar la relación del instructor, por ejemplo profiles!classes_instructor_id_fkey(full_name), y probar ambos listados con sesión. |
-| Configuración de lapsos | El upsert de active_terms en system_settings devolvió 42501 bajo el rol administrativo escolar. La lectura docente no devolvió fila. GestionCalificaciones.jsx no verifica el error de esa escritura. | Revisar la política y la confirmación del guardado. Verificar que el docente vea el cambio al recargar. |
+| [Portal y API](Flujos-por-modulo.pdf) | Ocho recorridos públicos. Cada ficha termina en el último paso comprobado. | [draw.io](Flujos-por-modulo.drawio) |
+| [Operaciones por rol](Operaciones-SQL.pdf) | Dieciséis recorridos comprobados en Supabase con transacciones revertidas. Queda pendiente recorrer los paneles con cuentas de ensayo. | [draw.io](Operaciones-SQL.drawio) |
 
-No se modificaron las políticas ni la aplicación durante esta auditoría. Sin una cuenta de prueba sigue pendiente recorrer cada panel, completar una inscripción con archivos, trabajar sobre una materia, entregar y calificar, abrir el boletín y conciliar pagos. Las becas y el inventario son locales. Quedaron fuera de ambos modelos. El informe identifica también componentes sin acceso confirmado y servicios auxiliares.
+El ZIP incluye cada flujo por separado en PDF, PNG y SVG. Los índices de los dos libros permiten abrir cada ficha. Retos y gestión del cafetín quedan fuera del proyecto.
 
-## Reproducir la documentación
+## Entidades y relaciones
 
-Desde esta carpeta, con Python 3.11 o posterior y PyMuPDF 1.28.2, ejecutar `python fuentes/generar.py`. El generador reconstruye los documentos a partir de la evidencia registrada. No vuelve a probar el sitio. Guardar aparte las ediciones manuales de draw.io antes de regenerar.
+- **Modelo del proyecto** en [PDF](Modelo-tecnico.pdf), [PNG](Modelo-tecnico.png), [SVG](Modelo-tecnico.svg), [draw.io](Modelo-tecnico.drawio) y [Mermaid](Modelo-tecnico.mmd). El [diccionario](Diccionario-de-datos.pdf) detalla campos, claves, nulabilidad y restricciones repetidas. El modelo se limita a las operaciones con evidencia.
+- **Vista pública de la portada** en [PDF](Modelo-general.pdf), [PNG](Modelo-general.png), [SVG](Modelo-general.svg), [draw.io](Modelo-general.drawio) y [Mermaid](Modelo-general.mmd). Noticias y eventos se consultan por separado. El nombre de archivo se conserva para mantener los enlaces anteriores.
 
-Las fuentes están en [flujos.txt](fuentes/flujos.txt), [operaciones.txt](fuentes/operaciones.txt), [esquema.txt](fuentes/esquema.txt) y [revision.txt](fuentes/revision.txt). La revisión usa el orden del documento anterior. El esquema usa ? para campos anulables y > para referencias.
+## Qué se comprobó
 
-En la raíz del repositorio, `node --test tests/security.test.cjs` pasó 13 pruebas con dobles de servicio. La prueba `node --env-file=.env.local tests/public-access.mjs` confirmó 20 denegaciones de lectura anónima y tres rechazos de la función protegida. Estas comprobaciones complementan la revisión de las pantallas. Las versiones anteriores de los diagramas se conservan en el historial de Git.
+- Noticias respondió 200 con JSON. Contacto y Admisiones rechazaron cuerpos vacíos con 400. La inserción de admisión se verificó por SQL y se revirtió. No se presentó una solicitud real ni se envió su aviso.
+- Contacto preparó la plantilla original de EmailJS. La prueba directa desde servidor recibió 403 antes del envío. El formulario utiliza el SDK de navegador. Quedan pendientes su confirmación y la recepción en el buzón.
+- Los listados de materias identifican la relación del instructor. La consulta anónima devuelve 401 y ya no presenta la ambigüedad anterior. Falta comprobar los listados con sesión.
+- Administración puede cambiar los lapsos. Se verificaron el bloqueo de escritura docente en un lapso cerrado y la lectura del alumno. Los tres lapsos quedaron abiertos como antes de la prueba. Revisión admite escritura docente mientras haya algún lapso abierto.
+- Pasaron la compilación, 23 pruebas automatizadas y la comprobación local de la API. Las pruebas de acceso público confirmaron 20 lecturas denegadas y tres rechazos de operaciones protegidas. Véase la guía de seguridad en `docs/SEGURIDAD-AULA.md` del repositorio.
+
+## Regeneración
+
+Con Python 3.11 o posterior y PyMuPDF 1.28.2, ejecutar `python fuentes/generar.py` desde esta carpeta. Guardar antes las ediciones manuales de draw.io. El generador usa la evidencia de [flujos](fuentes/flujos.txt), [operaciones](fuentes/operaciones.txt), [esquema](fuentes/esquema.txt) y [revisión](fuentes/revision.txt). Para repetir las pruebas del sistema, seguir la guía de seguridad.

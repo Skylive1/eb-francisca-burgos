@@ -20,3 +20,5 @@ enrollments|Inscripción al plantel|id:u student_name student_id_card grade_to_e
 school_news|Noticias de portada|id:u created_at:z title content? image_url? link_url? gallery_urls?:j
 school_events|Eventos institucionales|id:u created_at:z title description? image_url? event_date?:d link_url? gallery_urls?:j
 vlog_posts|Publicaciones audiovisuales|id:u created_at:z title description? thumbnail_url? video_url? category? link_url? gallery_urls?:j
+system_settings|Configuración de lapsos|key value?:j updated_at?:z
+admissions|Solicitud de admisión|id:i parent_name email phone student_name grade message? created_at?:z

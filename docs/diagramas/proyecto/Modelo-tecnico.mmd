@@ -256,3 +256,18 @@ erDiagram
     text link_url  "opcional"
     jsonb gallery_urls  "opcional"
   }
+  system_settings {
+    text key PK "obligatorio"
+    jsonb value  "opcional"
+    timestamptz updated_at  "opcional"
+  }
+  admissions {
+    integer id PK "obligatorio"
+    text parent_name  "obligatorio"
+    text email  "obligatorio"
+    text phone  "obligatorio"
+    text student_name  "obligatorio"
+    text grade  "obligatorio"
+    text message  "opcional"
+    timestamptz created_at  "opcional"
+  }

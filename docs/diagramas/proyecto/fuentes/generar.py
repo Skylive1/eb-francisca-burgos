@@ -6,7 +6,7 @@ out=root.parent
 tmp=Path(tempfile.mkdtemp(prefix='diagramas-'))
 ink='173449'; gray='445F70'; pale='F1F5F7'; wine='812540'; teal='00695E'; blue='215E90'; gold='925714'; steel='627A88'; white='FFFFFF'
 tables={};links=[]
-pk={'student_class_access':['student_id','class_id'],'student_item_views':['student_id','item_id','item_type']}
+pk={'system_settings':['key'],'student_class_access':['student_id','class_id'],'student_item_views':['student_id','item_id','item_type']}
 uq={'subject_enrollments':'student_id + class_id','task_submissions':'task_id + student_id','quiz_attempts':'quiz_id + student_id'}
 types=dict(t='text',u='uuid',i='integer',z='timestamptz',j='jsonb',b='boolean',d='date',n='numeric')
 for row in (root/'esquema.txt').read_text(encoding='utf8').splitlines():
@@ -18,7 +18,7 @@ for row in (root/'esquema.txt').read_text(encoding='utf8').splitlines():
   if ref:
    for par in ref.split(','):links.append((par,n,k,opt))
  tables[n]=(desc,fs)
-assert len(tables)==22 and len(links)==27
+assert len(tables)==24 and len(links)==27
 doc=pdf.open();mx=X.Element('mxfile',host='app.diagrams.net');toc=[];jump=[];frames={};errors=[]
 def rgb(c):return tuple(int(c[i:i+2],16)/255 for i in (0,2,4))
 def width(t,z,b=False):return pdf.get_text_length(t,fontname='hebo' if b else 'helv',fontsize=z)
@@ -92,7 +92,7 @@ def save_img(path,scale):p.get_pixmap(matrix=pdf.Matrix(scale,scale),alpha=False
 
 def lines(name):return [s.split('|') for s in (root/name).read_text(encoding='utf8').splitlines() if s]
 web=lines('flujos.txt');tech=lines('operaciones.txt');review=lines('revision.txt')
-assert len(review)==46 and len(web)==5 and len(tech)==14
+assert len(review)==46 and len(web) in (7,8) and len(tech)==16
 assert {n for row in tech for n in row[-1].split(' · ')}==set(tables)
 assert all(not v[3] for n in ['school_news','school_events'] for v in tables[n][1])
 def fresh():
@@ -105,17 +105,17 @@ def finish(name,edit=True):
  if edit:X.ElementTree(mx).write(out/(name+'.drawio'),encoding='utf-8',xml_declaration=True)
 def flowbook(rows,code,name):
  fresh();public=code=='P';c=teal if public else blue
- tag='Navegador   /   Producción' if public else 'Anexo   /   Prueba SQL por rol'
- title='Flujos observados en el portal' if public else 'Operaciones probadas en Supabase'
+ tag='Portal y API   /   Producción' if public else 'Anexo   /   Prueba SQL por rol'
+ title='Flujos verificados del portal y sus API' if public else 'Operaciones probadas en Supabase'
  scope='Cada ficha termina en el último paso observado en el sitio publicado, sin iniciar sesión con una cuenta válida.' if public else 'Se usaron identidades temporales dentro de transacciones revertidas. Cada ficha describe operaciones de base de datos. La interfaz privada queda pendiente.'
  page('Índice',editable=False);toc.append([1,title,1]);heading(tag,title,'Francisca Elena Burgos    /    Verificación del 8 de diciembre de 2026',c)
  label(36,136,548,64,scope,15,ink)
  for i,row in enumerate(rows,1):
-  y=225+(i-1)*(60 if public else 33)
+  y=225+(i-1)*(48 if public else 29)
   label(36,y,45,28,f'{code}{i:02}',13,c,True);label(86,y,488,28,row[0],14,ink,True)
   if public:label(86,y+26,488,19,row[1],11,gray)
   jump.append((0,(36,y,584,y+28),i))
- label(36,585 if public else 708,548,79,'El modelo público muestra únicamente las dos tablas consultadas por la portada. Las operaciones internas con respaldo SQL se documentan por separado. Consulte la revisión de las 46 fichas anteriores para conocer fallos y exclusiones.' if public else 'Un resultado SQL satisfactorio puede coexistir con un fallo de la pantalla. Consulte especialmente las incidencias de materias y períodos. Todas las filas de ensayo se descartaron.',13,gray)
+ label(36,626 if public else 703,548,79,'El modelo público muestra únicamente las dos tablas consultadas por la portada. Las operaciones internas con respaldo SQL se documentan por separado. Consulte la revisión de las 46 fichas anteriores para conocer fallos y exclusiones.' if public else 'Un resultado SQL satisfactorio puede coexistir con un fallo de la pantalla. Las fichas describen los permisos y los datos comprobados. Todas las filas de ensayo se descartaron.',13,gray)
  label(36,734 if public else 778,548,22,'Seleccione un título para abrir la ficha. El enlace al pie vuelve al índice.',11,c,True)
  foot('Índice',None)
  for i,row in enumerate(rows,1):
@@ -175,7 +175,7 @@ def poster(name,subset):
  (out/(name+'.mmd')).write_text('\n'.join(mer)+'\n',encoding='utf8')
 fresh();page('Lectura pública',1000,720)
 label(44,27,912,22,'FRANCISCA ELENA BURGOS    /    PORTAL PÚBLICO    /    08.12.2026',13,teal,True)
-label(44,65,912,46,'Modelo entidad-relación del portal verificado',28,ink,True)
+label(44,65,912,46,'Modelo entidad-relación de la portada pública',28,ink,True)
 label(44,121,912,54,'La portada consulta dos tablas independientes. Ambas respondieron a la lectura pública. La aplicación combina sus resultados en pantalla. El catálogo no declara una clave foránea entre ellas.',16,gray)
 for j,n in enumerate(['school_news','school_events']):
  x=44+j*468;rect(x,213,444,304,pale,teal,.04)
@@ -194,10 +194,10 @@ poster('Modelo-general',['school_news','school_events'])
 
 # Modelo completo. Cada línea va desde la tabla referenciada hasta la dependiente.
 fresh();nodes={};seen=set()
-page('Anexo técnico',1900,1400)
+page('Anexo técnico',1900,1500)
 label(46,28,1780,21,'U.E.P. FRANCISCA ELENA BURGOS    /    ARQUITECTURA DE DATOS    /    08.12.2026',15,wine,True)
-label(46,61,1780,50,'Anexo técnico   /   Modelo de las operaciones SQL verificadas',38,ink,True)
-label(46,116,1800,26,'22 entidades incluidas en pruebas SQL con roles simulados. Sin validación de los paneles privados. Cada flecha va del registro de origen a la tabla que contiene la clave foránea.',18,gray)
+label(46,61,1780,50,'Modelo entidad-relación del proyecto   /   Operaciones verificadas',38,ink,True)
+label(46,116,1800,26,'24 entidades incluidas en pruebas SQL con roles simulados. Sin validación de los paneles privados. Cada flecha va del registro de origen a la tabla que contiene la clave foránea.',18,gray)
 rule(46,157,1808,wine)
 def card(n,x,y,w,h,c,lines,alias=None):
  # Un único nodo editable agrupa nombre y claves. El PDF distingue ambos niveles por color.
@@ -253,11 +253,11 @@ rule(46,1076,1807)
 
 
 label(46,1090,1800,33,'Tablas independientes incluidas en las pruebas',24,ink,True)
-label(46,1128,1800,23,'Estas cuatro tablas no tienen claves foráneas declaradas. Una inscripción al plantel y la matrícula en una materia son operaciones distintas.',16,gray)
-stand=[n for n in tables if n not in nodes];assert len(stand)==4
-for j,n in enumerate(stand):card(n,46+j*458,1172,432,83,steel,'PK  id     ·     '+tables[n][0])
-label(46,1280,1808,27,'Límites del modelo técnico',18,wine,True)
-label(46,1313,1790,63,'Las pruebas usaron roles simulados y se revirtieron. Mis clases y Control Clases tienen una consulta ambigua. La configuración de períodos falló y queda fuera. Los pagos se comprobaron solo como cambios de estado. item_id y entity_id son referencias de la aplicación sin clave foránea al objeto indicado.',16,gray)
+label(46,1128,1800,23,'Estas seis tablas no tienen claves foráneas declaradas. Una inscripción al plantel y la matrícula en una materia son operaciones distintas.',16,gray)
+stand=[n for n in tables if n not in nodes];assert len(stand)==6
+for j,n in enumerate(stand):card(n,46+j%3*604,1172+j//3*98,578,83,steel,'PK  '+', '.join(pk.get(n,['id']))+'     ·     '+tables[n][0])
+label(46,1380,1808,27,'Límites del modelo técnico',18,wine,True)
+label(46,1413,1790,63,'Las pruebas usaron roles simulados y se revirtieron. La clave del docente se especifica en las consultas. La configuración de períodos regula la escritura de notas sin crear una clave foránea. Se probó el registro y el cambio de estado de movimientos financieros. item_id y entity_id son referencias de la aplicación sin clave foránea al objeto indicado.',16,gray)
 poster('Modelo-tecnico',list(tables))
 fresh();names=list(tables);num=math.ceil(len(names)/4)
 
@@ -290,19 +290,19 @@ notes=[
  ('Incidencias del aula','classroom_reports.student_id referencia a profiles y a auth.users. Las dos restricciones sobre class_id apuntan a classes con acciones de borrado distintas, SET NULL y CASCADE. El diagrama agrupa el mismo vínculo. No se probó el borrado.'),
  ('Actividades y entregas','tasks.lesson_id repite su referencia a lessons. En task_submissions y quiz_attempts se repite la restricción de unicidad por actividad y estudiante. Los cuestionarios se almacenan en tasks. La nota por período pertenece a grades.'),
  ('Lectura del plano','Las flechas parten de la tabla referenciada. Una línea puede reunir varios campos. auth.users se repite visualmente para evitar cruces. Las fuentes Mermaid separan las referencias por campo. Los identificadores sin clave foránea no generan líneas.'),
- ('Evidencia','Las fichas P documentan pruebas sin sesión en el sitio publicado. Las fichas S documentan operaciones aisladas bajo roles de PostgreSQL. Consulte la revisión para conocer los fallos de integración antes de interpretar un flujo como disponible en la interfaz.')]
+ ('Evidencia','Las fichas P documentan pruebas sin sesión en el sitio publicado. Las fichas S documentan operaciones aisladas bajo roles de PostgreSQL. Consulte la revisión para conocer los límites de las pruebas antes de interpretar un flujo como disponible en la interfaz.')]
 for j,(t,s) in enumerate(notes):
  y=84+j*110;label(36,y,920,23,t,16,wine,True);label(36,y+22,915,76,s,14,ink)
 finish('Diccionario-de-datos',False)
 fresh();page('Resultados',editable=False);toc.append([1,'Resultado y criterio',1])
-heading('Auditoría funcional    /    08.12.2026','Qué funciona y hasta dónde se probó','U.E.P. Francisca Elena Burgos    /    Revisión del código a738ad3 y del sitio publicado')
+heading('Auditoría funcional    /    08.12.2026','Qué funciona y hasta dónde se probó','U.E.P. Francisca Elena Burgos    /    Revisión del código d2434be y del sitio publicado')
 summary=[
- ('5 recorridos observados en el navegador','Se comprobó navegación, lectura de portada, el primer paso de inscripción, rechazo de credenciales y redirecciones. La prueba se hizo sin cuentas. Ningún panel privado queda certificado de extremo a extremo.'),
- ('14 fichas técnicas independientes','Se simularon roles en Supabase con filas ficticias. Cada bloque terminó con una excepción intencional que revirtió los cambios. Las operaciones SQL se documentan aparte, incluso cuando la pantalla asociada falla.'),
- ('Fallo de las funciones de Vercel','POST /api/admissions y POST /api/contact con un objeto vacío devolvieron 500 en vez del 400 previsto. GET /api/news también devolvió 500. Vercel indicó FUNCTION_INVOCATION_FAILED. No se enviaron correos ni solicitudes válidas.'),
- ('Fallo al consultar las materias','Mis clases y Control Clases solicitan classes con profiles(full_name). PostgREST devolvió HTTP 300 y PGRST201. Hay dos caminos hacia profiles. La pantalla debe seleccionar explícitamente el docente y volver a probar la navegación.'),
- ('Fallo al configurar los períodos','La escritura de active_terms en system_settings como administrador escolar devolvió 42501. El docente no obtuvo una fila. Guardar una nota directamente sí funcionó. La interfaz debe comprobar el resultado de cada escritura.'),
- ('Cómo leer las páginas siguientes','Los números corresponden a las 46 fichas anteriores. Web y Parcial indican qué tramos se conservaron. Base señala evidencia SQL. Local, Mixto, Sin ruta y Pendiente precisan el motivo de exclusión. Fallo indica un error reproducido.')]
+ (f'{len(web)} recorridos públicos y {len(tech)} fichas de base de datos','Se verificaron pasos del sitio y de sus API. Las pruebas de Supabase usaron roles simulados y se revirtieron. Sin cuentas de ensayo, la navegación privada y los recorridos completos de cada perfil siguen pendientes.'),
+ ('Funciones públicas','GET /api/news volvió a responder 200 con JSON. Contacto y Admisiones rechazan datos incompletos con 400. Admisiones distingue el registro del aviso y evita pedir una segunda solicitud cuando el correo falla.'),
+ ('Correo del colegio','Contacto prepara la plantilla original de EmailJS. La prueba desde servidor recibió 403 antes del envío. El sitio usa el navegador. Quedan pendientes el envío por esa vía y la recepción en el buzón.'),
+ ('Listado de materias','Mis clases y Control Clases indican la clave del instructor. La consulta ya no devuelve PGRST201. Sin sesión, la base deniega la lectura privada con 401. Se requiere una cuenta para comprobar la pantalla completa.'),
+ ('Configuración de lapsos','Se probaron cinco políticas en producción. Administración puede cambiar los períodos. El docente puede consultarlos y queda bloqueado al cerrar un lapso. El estudiante conserva sus notas. Los tres períodos quedaron abiertos.'),
+ ('Cómo leer las páginas siguientes','Se mantienen los números de las 46 fichas anteriores. Web y Parcial remiten a los tramos comprobados. Base señala evidencia SQL. Local, Mixto, Sin ruta y Pendiente explican las limitaciones de cada operación.')]
 for j,(t,s) in enumerate(summary):
  y=136+109*j;label(36,y,548,22,t,14,wine if j in [2,3,4] else teal,True);label(36,y+25,548,70,s,12,ink,shrink=True)
 foot('1 / 7',None)
