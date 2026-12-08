@@ -1,6 +1,6 @@
 ## Aula virtual
 
-[Seguridad y pruebas](docs/SEGURIDAD-AULA.md) · [Diagramas de flujo y entidad–relación](docs/diagramas/Diagramas-aula.pdf)
+[Seguridad y pruebas](docs/SEGURIDAD-AULA.md) · [Flujos por módulo, modelo entidad-relación general y diccionario](docs/diagramas/proyecto/README.md) · [Resumen del aula](docs/diagramas/Diagramas-aula.pdf)
 
 # Getting Started with Create React App
 
