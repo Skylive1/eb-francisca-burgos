@@ -1,0 +1,46 @@
+Sitio institucional|Web|P01 y P02 cubren navegación y portada. Se excluyen los envíos de formularios.
+Solicitud de admisión|Fallo|POST /api/admissions con cuerpo vacío devolvió 500 antes de la validación esperada. No se envió una solicitud válida.
+Contacto institucional|Fallo|POST /api/contact con cuerpo vacío devolvió 500. La entrega de correo queda sin confirmar.
+Inscripción escolar|Parcial|P03 llegó al representante. S01 comprobó el alta SQL por separado. Faltan archivos y envío desde la web.
+Revisión de inscripciones|Base|S01 cambió el estado como administrador. No se abrió el expediente en pantalla.
+Autenticación y sesión|Parcial|P04 y P05 prueban rechazo y redirecciones. No se inició sesión con un usuario válido.
+Gestión de usuarios|Pendiente|El menú existe. Crear identidades en una transacción no verifica altas, edición ni bajas desde el panel.
+Perfil y fotografía|Base|S02 modificó avatar_url. No se probó la subida de la imagen ni la edición completa.
+Solicitud de cambio de cuenta|Base|S03 registró una solicitud de correo con motivo.
+Resolución de cambios de cuenta|Base|S03 verificó el rechazo. La aprobación por el panel requiere una prueba aparte.
+Notificaciones|Base|S06 marcó un aviso como leído. Falta comprobar la entrega en tiempo real.
+Materias y matrícula por asignatura|Fallo|Control Clases usa una relación ambigua con profiles. S04 probó la escritura directa y el listado docente.
+Aula virtual y navegación|Fallo|Mis clases usa la misma consulta ambigua. Esto afecta los recorridos estudiantiles que dependen del listado.
+Temas y materiales de estudio|Base|S05 guardó un tema y un material por enlace. No se subieron archivos.
+Publicación de actividades|Base|S05 insertó una tarea y un cuestionario. No se probó el editor.
+Entrega y retiro de tareas|Base|S06 insertó metadatos de entrega. Sin archivo, descarga ni retiro por la interfaz.
+Calificación y comentarios|Base|S06 guardó nota y comentario. No se probó el formulario docente.
+Resolución de cuestionarios|Base|S07 guardó un intento con puntuación suministrada. No se evaluó el cálculo del cliente.
+Alumnos y ficha de la materia|Base|S04 leyó el perfil del alumno matriculado con rol docente. Falta la ficha visual.
+Seguimiento de estudiantes|Base|S08 ejecutó las funciones de registro y comprobó la lectura del docente.
+Reportes de incidencias del aula|Base|S09 insertó y resolvió una incidencia sin abrir el buzón del aula.
+Registro de notas y lapsos|Fallo|S10 guardó y leyó una nota. La escritura administrativa de active_terms fue rechazada por la política de filas.
+Boletín y exportación académica|Pendiente|S10 cubre solo lectura de la nota. No se generó un boletín ni un PDF de alumno.
+Agenda y tareas próximas|Pendiente|Hay componentes de agenda. No se comprobó la carga de tareas ni la navegación.
+Noticias institucionales|Parcial|P02 verificó lectura pública vacía y S12 probó filas temporales. La API independiente falla.
+Eventos institucionales|Parcial|P02 verificó lectura pública vacía y S12 probó filas temporales. No se abrió el editor.
+Vlog escolar|Base|S13 probó creación y lectura de una entrada. No se reprodujo video.
+Bienestar y acompañamiento|Base|S11 insertó el reporte. Sin prueba del servicio de asistencia ni de la interfaz.
+Atención de bienestar|Base|S11 actualizó estado y nota interna. No se envió un aviso de seguimiento.
+Asistente académico|Pendiente|Requiere una sesión y una respuesta válida del proveedor externo. No se probó.
+Experiencia y niveles|Pendiente|Hay estado local y campos de perfil. Falta verificar sincronización entre dispositivos.
+Panel de gestión y estadísticas|Pendiente|El panel incluye valores de respaldo. No se conciliaron sus indicadores con la base.
+Auditoría y exportación|Base|S06 comprobó una fila de auditoría. El CSV de perfiles es otra operación y no se probó.
+Reporte de pagos|Mixto|S14 probó una inserción. La vista puede combinar movimientos reales y ejemplos locales.
+Control financiero|Mixto|S14 verificó el cambio de estado en SQL. La copia local puede diferir del servidor.
+Registro manual de pagos|Mixto|El registro manual puede continuar localmente sin confirmar la escritura remota.
+Becas y ayudas|Local|El panel guarda becas en el navegador. No se probó el ciclo con una sesión administrativa.
+Catálogo de bienes institucionales|Local|El catálogo de bienes se conserva en el navegador. Sin prueba funcional del panel.
+Préstamos y devoluciones|Local|Los préstamos y devoluciones dependen del almacenamiento del dispositivo.
+Mantenimiento de activos|Local|El mantenimiento se registra localmente. Falta verificarlo desde la interfaz.
+Credenciales QR y representantes|Sin ruta|No se encontró acceso desde los menús activos al gestor QR. La tabla de lecturas no demuestra uso.
+Buzón institucional|Sin ruta|El panel contempla apoyo, pero el menú activo no ofrece esa opción. Contacto utiliza otro servicio.
+Píldoras de conocimiento|Sin ruta|No se encontró navegación activa al componente de fichas de conocimiento.
+Videoteca y seminarios|Sin ruta|No se encontró navegación activa al componente de videoteca y seminarios.
+Consulta de noticias por API|Fallo|GET /api/news devolvió 500. La portada consulta Supabase directamente. Express no se verificó.
+Aplicación de escritorio|Pendiente|Electron es un cliente separado. No se ejecutó una instalación de escritorio.

@@ -5,14 +5,8 @@ root=Path(__file__).resolve().parent
 out=root.parent
 tmp=Path(tempfile.mkdtemp(prefix='diagramas-'))
 ink='173449'; gray='445F70'; pale='F1F5F7'; wine='812540'; teal='00695E'; blue='215E90'; gold='925714'; steel='627A88'; white='FFFFFF'
-cols=[wine,blue,teal,'654785',wine,'535D70',blue]
-groups=[];flows=[]
-for s in (root/'flujos.txt').read_text(encoding='utf8').splitlines():
- if s.startswith('#'):groups.append(s[1:])
- elif s:flows.append((len(groups)-1,*s.split('|')))
-assert all(len(f)==17 for f in flows)
 tables={};links=[]
-pk={'student_class_access':['student_id','class_id'],'student_item_views':['student_id','item_id','item_type'],'system_settings':['key'],'aula_private.login_limits':['key_hash']}
+pk={'student_class_access':['student_id','class_id'],'student_item_views':['student_id','item_id','item_type']}
 uq={'subject_enrollments':'student_id + class_id','task_submissions':'task_id + student_id','quiz_attempts':'quiz_id + student_id'}
 types=dict(t='text',u='uuid',i='integer',z='timestamptz',j='jsonb',b='boolean',d='date',n='numeric')
 for row in (root/'esquema.txt').read_text(encoding='utf8').splitlines():
@@ -24,7 +18,7 @@ for row in (root/'esquema.txt').read_text(encoding='utf8').splitlines():
   if ref:
    for par in ref.split(','):links.append((par,n,k,opt))
  tables[n]=(desc,fs)
-assert len(tables)==31
+assert len(tables)==22 and len(links)==27
 doc=pdf.open();mx=X.Element('mxfile',host='app.diagrams.net');toc=[];jump=[];frames={};errors=[]
 def rgb(c):return tuple(int(c[i:i+2],16)/255 for i in (0,2,4))
 def width(t,z,b=False):return pdf.get_text_length(t,fontname='hebo' if b else 'helv',fontsize=z)
@@ -95,53 +89,115 @@ def heading(tag,title,sub,c=wine):
  label(36,47,548,38,title,24,ink,True,shrink=True)
  label(36,87,548,21,sub,12,gray,shrink=True);rule(36,118,548,c)
 def save_img(path,scale):p.get_pixmap(matrix=pdf.Matrix(scale,scale),alpha=False).save(path)
-# Índice enlazado, con los títulos agrupados según la navegación y los servicios.
-page('Índice',editable=False);toc.append([1,'Índice de módulos',1])
-heading('Documentación del sistema   /   01','Flujos de la plataforma escolar','46 procesos agrupados en siete áreas. Seleccione un título para abrir su diagrama.')
-for col,gs in enumerate(([0,1,2],[3,4,5,6])):
- x=36+col*279;y=135
- for g in gs:
-  label(x,y,268,19,groups[g],12,cols[g],True);y+=23
-  for i,f in enumerate(flows,1):
-   if f[0]!=g:continue
-   label(x,y,24,16,f'{i:02}',9,cols[g],True);label(x+24,y,245,16,f[1],10.2,shrink=True)
-   jump.append((0,(x,y,x+269,y+16),i));y+=17.4
-  y+=8
- assert y<807,y
-label(36,733,258,53,'El rombo indica una decisión. Cada rama termina en el resultado de esa operación. El número al pie devuelve al índice.',10.5,gray)
-foot('Índice',None)
-for i,(g,title,actor,src,data,s1,s2,q,l,a,b,e,r,d,f,h,note) in enumerate(flows,1):
- c=cols[g];name=f'{i:02}-{slug(title)}';page(f'{i:02} {title}')
- if i==1 or flows[i-2][0]!=g:toc.append([1,groups[g],i+1])
- toc.append([2,title,i+1])
- heading(f'F{i:02}   /   {groups[g]}',title,actor,c)
- start=box(250,136,120,30,'Inicio',c,'F6F8FA',12,True,'end')
- one=box(128,187,364,54,s1,c);two=box(128,262,364,54,s2,c)
- dec=box(177,337,266,110,q,gold,'FFF6E6',12.6,True,'diamond')
- for u,v,y,y2 in [(start,one,166,187),(one,two,241,262),(two,dec,316,337)]:edge(u,v,[(310,y),(310,y2)])
- for x,lab,first,second,end,side in [(162,l,a,b,e,177),(458,r,d,f,h,443)]:
-  a1=box(x-126,467,252,70,first,c,white,12.6);a2=box(x-126,560,252,70,second,c,white,12.6)
-  fin=box(x-121,655,242,42,end,c,'F0F5F7',11.6,True,'end')
-  elbow=105 if x<310 else 515
-  edge(dec,a1,[(side,392),(elbow,392),(elbow,445),(x,445),(x,467)])
-  label(elbow-44,402,40,19,lab,12,gold,True,'right') if x<310 else label(elbow+5,402,40,19,lab,12,gold,True)
-  edge(a1,a2,[(x,537),(x,560)]);edge(a2,fin,[(x,630),(x,655)])
- label(36,708,548,42,note,10.8,ink,shrink=True)
- label(36,756,50,16,'Datos',9.7,c,True);label(90,756,494,16,data,10,gray,shrink=True)
- label(36,777,50,16,'Código',9.7,c,True);label(90,777,494,16,src,10,gray,shrink=True)
- foot(f'Índice   /   {i:02}')
- save_img(tmp/(name+'.png'),2.6)
- (tmp/(name+'.mmd')).write_text(f'flowchart TD\n I([Inicio]) --> A["{s1}"] --> B["{s2}"] --> D{{"{q}"}}\n D -->|{l}| L["{a}"] --> M["{b}"] --> E(["{e}"])\n D -->|{r}| R["{d}"] --> S["{f}"] --> F(["{h}"])\n',encoding='utf8')
-for i,rect0,j in jump:doc[i].insert_link({'kind':pdf.LINK_GOTO,'from':pdf.Rect(rect0),'page':j,'to':pdf.Point(0,0)})
-doc.set_toc(toc);doc.save(out/'Flujos-por-modulo.pdf',garbage=4,deflate=True)
-X.ElementTree(mx).write(out/'Flujos-por-modulo.drawio',encoding='utf-8',xml_declaration=True)
-print('flujos',len(flows),'avisos',errors,flush=True)
+
+def lines(name):return [s.split('|') for s in (root/name).read_text(encoding='utf8').splitlines() if s]
+web=lines('flujos.txt');tech=lines('operaciones.txt');review=lines('revision.txt')
+assert len(review)==46 and len(web)==5 and len(tech)==14
+assert {n for row in tech for n in row[-1].split(' · ')}==set(tables)
+assert all(not v[3] for n in ['school_news','school_events'] for v in tables[n][1])
+def fresh():
+ global doc,mx,toc,jump
+ doc=pdf.open();mx=X.Element('mxfile',host='app.diagrams.net');toc=[];jump=[]
+def finish(name,edit=True):
+ for i,r,j in jump:doc[i].insert_link({'kind':pdf.LINK_GOTO,'from':pdf.Rect(r),'page':j,'to':pdf.Point(0,0)})
+ if toc:doc.set_toc(toc)
+ doc.save(out/(name+'.pdf'),garbage=4,deflate=True)
+ if edit:X.ElementTree(mx).write(out/(name+'.drawio'),encoding='utf-8',xml_declaration=True)
+def flowbook(rows,code,name):
+ fresh();public=code=='P';c=teal if public else blue
+ tag='Navegador   /   Producción' if public else 'Anexo   /   Prueba SQL por rol'
+ title='Flujos observados en el portal' if public else 'Operaciones probadas en Supabase'
+ scope='Cada ficha termina en el último paso observado en el sitio publicado, sin iniciar sesión con una cuenta válida.' if public else 'Se usaron identidades temporales dentro de transacciones revertidas. Cada ficha describe operaciones de base de datos. La interfaz privada queda pendiente.'
+ page('Índice',editable=False);toc.append([1,title,1]);heading(tag,title,'Francisca Elena Burgos    /    Verificación del 8 de diciembre de 2026',c)
+ label(36,136,548,64,scope,15,ink)
+ for i,row in enumerate(rows,1):
+  y=225+(i-1)*(60 if public else 33)
+  label(36,y,45,28,f'{code}{i:02}',13,c,True);label(86,y,488,28,row[0],14,ink,True)
+  if public:label(86,y+26,488,19,row[1],11,gray)
+  jump.append((0,(36,y,584,y+28),i))
+ label(36,585 if public else 708,548,79,'El modelo público muestra únicamente las dos tablas consultadas por la portada. Las operaciones internas con respaldo SQL se documentan por separado. Consulte la revisión de las 46 fichas anteriores para conocer fallos y exclusiones.' if public else 'Un resultado SQL satisfactorio puede coexistir con un fallo de la pantalla. Consulte especialmente las incidencias de materias y períodos. Todas las filas de ensayo se descartaron.',13,gray)
+ label(36,734 if public else 778,548,22,'Seleccione un título para abrir la ficha. El enlace al pie vuelve al índice.',11,c,True)
+ foot('Índice',None)
+ for i,row in enumerate(rows,1):
+  key=f'{code}{i:02}';title,actor,*steps,note,data=row
+  page(key+' '+title);toc.append([1,key+'   '+title,i+1]);heading(key+'   /   '+tag,title,actor,c)
+  graph=['flowchart TD'];ids={};pos={}
+  def node(k,x,y,w,h,s,kind='rect'):
+   color=gold if kind=='diamond' else c
+   ids[k]=box(x,y,w,h,s,color,'FFF6E6' if kind=='diamond' else pale if kind=='end' else white,13,kind!='rect',kind)
+   pos[k]=(x+w/2,y,y+h)
+   a,b={'rect':('[',']'),'diamond':('{','}'),'end':('([','])')}[kind]
+   graph.append('  '+k+a+'"'+s+'"'+b)
+  def arrow(u,v,pts=None,lab=''):
+   edge(ids[u],ids[v],pts or [(pos[u][0],pos[u][2]),(pos[v][0],pos[v][1])])
+   graph.append('  '+u+' -->'+('|'+lab+'|' if lab else '')+' '+v)
+  node('I',221,140,178,33,'Inicio','end')
+  if len(steps)==9:
+   a,b,q,l,d,e,r,f,h=steps
+   node('A',121,198,378,53,a);node('B',121,277,378,53,b);node('D',154,357,312,113,q,'diamond')
+   arrow('I','A');arrow('A','B');arrow('B','D')
+   for j,(x,lab,one,two) in enumerate([(162,l,d,e),(458,r,f,h)]):
+    u,v='U'+str(j),'V'+str(j);node(u,x-124,508,248,61,one);node(v,x-124,599,248,67,two,'end')
+    elbow=93 if not j else 527
+    arrow('D',u,[(154 if not j else 466,413.5),(elbow,413.5),(elbow,483),(x,483),(x,508)],lab)
+    label(101 if not j else 397,443,122,20,lab,12,gold,True,'left' if not j else 'right');arrow(u,v)
+  else:
+   prev='I';gap=485/len(steps)
+   for j,s in enumerate(steps):
+    k='S'+str(j);node(k,85,202+j*gap,450,gap-29,s,'end' if j==len(steps)-1 else 'rect');arrow(prev,k);prev=k
+  rule(36,689,548);label(36,699,548,20,'Alcance de la prueba',11,c,True)
+  label(36,722,548,44,note,11.5,ink,shrink=True);label(36,770,548,25,data,10.6,gray,shrink=True)
+  foot('Índice   /   '+key)
+  path=tmp/(key+'-'+slug(title));save_img(path.with_suffix('.png'),2.5)
+  path.with_suffix('.mmd').write_text('%% '+tag+' · '+title+'\n%% '+note+'\n'+'\n'.join(graph)+'\n',encoding='utf8')
+ finish(name)
+ for i in range(1,len(doc)):
+  one=pdf.open();one.insert_pdf(doc,from_page=i,to_page=i,links=False)
+  one.save(tmp/(f'{code}{i:02}-'+slug(rows[i-1][0])+'.pdf'),garbage=4,deflate=True)
+ assert [v['page'] for v in doc[0].get_links()]==list(range(1,len(doc)))
+ assert all([v['page'] for v in doc[i].get_links()]==[0] for i in range(1,len(doc)))
+flowbook(web,'P','Flujos-por-modulo')
+flowbook(tech,'S','Operaciones-SQL')
+def poster(name,subset):
+ save_img(out/(name+'.png'),2)
+ (out/(name+'.svg')).write_text(p.get_svg_image(text_as_path=False),encoding='utf8')
+ finish(name)
+ def ident(n):return n.replace('.','_')
+ mer=['erDiagram']
+ for a,b,k,o in links:
+  if a in subset and b in subset:mer.append('  '+ident(a)+' '+('|o' if o else '||')+('--' if k in pk.get(b,['id']) else '..')+('o|' if b=='profiles' else 'o{')+' '+ident(b)+' : "'+k+'"')
+ for n in subset:
+  mer.append('  '+ident(n)+' {')
+  for k,t,o,ref in tables[n][1]:
+   flags=','.join(x for x,v in [('PK',k in pk.get(n,['id'])),('FK',ref)] if v)
+   mer.append('    '+t+' '+k+' '+flags+' "'+('opcional' if o else 'obligatorio')+'"')
+  mer.append('  }')
+ (out/(name+'.mmd')).write_text('\n'.join(mer)+'\n',encoding='utf8')
+fresh();page('Lectura pública',1000,720)
+label(44,27,912,22,'FRANCISCA ELENA BURGOS    /    PORTAL PÚBLICO    /    08.12.2026',13,teal,True)
+label(44,65,912,46,'Modelo entidad-relación del portal verificado',28,ink,True)
+label(44,121,912,54,'La portada consulta dos tablas independientes. Ambas respondieron a la lectura pública. La aplicación combina sus resultados en pantalla. El catálogo no declara una clave foránea entre ellas.',16,gray)
+for j,n in enumerate(['school_news','school_events']):
+ x=44+j*468;rect(x,213,444,304,pale,teal,.04)
+ label(x+22,229,395,33,n,21,teal,True,edit=False)
+ desc,fields=tables[n];label(x+22,268,395,25,desc,14,ink,edit=False)
+ body=[]
+ for i,(k,t,o,r) in enumerate(fields):
+  field=k+('?' if o else '')+('   PK' if k=='id' else '')
+  label(x+22,306+24*i,222,22,field,14,ink,k=='id',edit=False);label(x+260,306+24*i,150,22,t,14,gray,edit=False);body.append(field+'     '+t)
+ vertex(x,213,444,304,n+'\n'+desc+'\n\n'+'\n'.join(body),'rounded=1;html=0;align=left;spacingLeft=20;fontSize=17;strokeColor=#00695E;fillColor=#F1F5F7;')
+label(44,529,910,22,'PK identifica cada registro. El signo ? indica que el campo admite valores nulos.',13,gray)
+label(44,568,912,27,'Por qué no aparecen más tablas',17,wine,True)
+label(44,601,907,81,'Las páginas informativas usan contenido del sitio. El primer paso de inscripción todavía no escribe una fila. Rechazar credenciales y redirigir a visitantes sin sesión tampoco demuestra una lectura de perfiles. El modelo técnico separado muestra las relaciones comprobadas en Supabase, incluidas las del aula.',15,ink)
+poster('Modelo-general',['school_news','school_events'])
+
+
 # Modelo completo. Cada línea va desde la tabla referenciada hasta la dependiente.
-doc=pdf.open();mx=X.Element('mxfile',host='app.diagrams.net');nodes={};seen=set()
-page('Modelo general',1900,1620)
+fresh();nodes={};seen=set()
+page('Anexo técnico',1900,1400)
 label(46,28,1780,21,'U.E.P. FRANCISCA ELENA BURGOS    /    ARQUITECTURA DE DATOS    /    08.12.2026',15,wine,True)
-label(46,61,1780,50,'Modelo entidad-relación general',38,ink,True)
-label(46,116,1800,26,'29 tablas de public en el proyecto, una de aula_private y la identidad de auth.users. Cada flecha va del registro de origen a la tabla que contiene la clave foránea.',18,gray)
+label(46,61,1780,50,'Anexo técnico   /   Modelo de las operaciones SQL verificadas',38,ink,True)
+label(46,116,1800,26,'22 entidades incluidas en pruebas SQL con roles simulados. Sin validación de los paneles privados. Cada flecha va del registro de origen a la tabla que contiene la clave foránea.',18,gray)
 rule(46,157,1808,wine)
 def card(n,x,y,w,h,c,lines,alias=None):
  # Un único nodo editable agrupa nombre y claves. El PDF distingue ambos niveles por color.
@@ -160,9 +216,9 @@ link('auth.users','profiles',[(341,228),(550,228),(550,472)],wine,'id')
 label(559,245,118,40,'1 cuenta\n0 o 1 perfil',14,wine)
 link('profiles','classes',[(626,472),(626,423),(691,423),(691,175),(1318,175),(1318,480)],wine,'instructor_id')
 label(1030,179,270,24,'Docente de la materia',14,wine,True,'right')
-left=[('profile_requests','FK  user_id?'),('notifications','FK  user_id?'),('audit_logs','FK  user_id?'),('wellness_reports','FK  student_id?'),('transactions','FK  student_id'),('qr_access_logs','FK  student_id? y scanner_id?')]
+left=[('profile_requests','FK  user_id?'),('notifications','FK  user_id?'),('audit_logs','FK  user_id?'),('wellness_reports','FK  student_id?'),('transactions','FK  student_id')]
 for j,(n,fields) in enumerate(left):
- y=305+124*j;card(n,46,y,295,90,wine,'PK  id     ·     '+tables[n][0]+'\n'+fields)
+ y=315+144*j;card(n,46,y,295,90,wine,'PK  id     ·     '+tables[n][0]+'\n'+fields)
  link('profiles',n,[(433,550),(386,550),(386,y+45),(341,y+45)],wine,' '.join(k for a,b,k,o in links if a=='profiles' and b==n))
 card('auth.users',788,202,306,65,wine,'Misma cuenta del extremo izquierdo',alias='auth.users@2')
 mid=[('classroom_reports','PK  id\nFK  student_id? y class_id?\nEl alumno referencia a cuenta y perfil.'),
@@ -194,58 +250,21 @@ label(433,766,226,157,'PK identifica la fila.\nFK enlaza con otra tabla.\nUQ exi
 label(1205,715,240,26,'Cardinalidad',16,blue,True)
 label(1205,751,230,154,'Cada origen admite de cero a muchas filas relacionadas, salvo cuenta y perfil. Una línea puede reunir varias claves hacia el mismo origen. El diccionario separa cada campo.',15,gray)
 rule(46,1076,1807)
-label(46,1090,1800,33,'Tablas sin claves foráneas declaradas',24,ink,True)
-label(46,1128,1800,23,'La coincidencia de nombres, cédulas, enlaces o categorías no establece una relación física entre filas.',16,gray)
-stand=[n for n in tables if n not in nodes];assert len(stand)==12
-for j,n in enumerate(stand):
- x=46+(j%4)*458;y=1175+(j//4)*105
- card(n,x,y,432,83,steel,'PK  '+pk.get(n,['id'])[0]+'     ·     '+tables[n][0])
-label(46,1504,1808,27,'Referencias lógicas que no se dibujan como claves foráneas',17,teal,True)
-label(46,1540,1790,47,'student_item_views.item_id apunta a materials o tasks según item_type. classroom_reports.item_id identifica el recurso reportado. audit_logs.entity y entity_id describen el objeto de una acción. El diccionario detalla las claves repetidas en PostgreSQL y los datos que se conservan fuera del esquema.',16,gray)
-save_img(out/'Modelo-general.png',2)
-(out/'Modelo-general.svg').write_text(p.get_svg_image(text_as_path=False),encoding='utf8')
-doc.save(out/'Modelo-general.pdf',deflate=True,garbage=4)
-# Fuente Mermaid con cardinalidades y tipos. Los nombres con esquema usan un identificador sin punto.
-def ident(n):return n.replace('.','_')
-mer=['erDiagram']
-for a,b,k,o in links:
- mer.append('  '+ident(a)+' '+('|o' if o else '||')+('--' if k in pk.get(b,['id']) else '..')+('o|' if b=='profiles' else 'o{')+' '+ident(b)+' : "'+k+'"')
-for n,(desc,fields) in tables.items():
- mer.append('  '+ident(n)+' {')
- for k,t,o,ref in fields:
-  flags=','.join(x for x,v in [('PK',k in pk.get(n,['id'])),('FK',ref)] if v)
-  mer.append('    '+t+' '+k+' '+flags+' "'+('opcional' if o else 'obligatorio')+'"')
- mer.append('  }')
-(out/'Modelo-general.mmd').write_text('\n'.join(mer)+'\n',encoding='utf8')
 
-# El mapa lógico mantiene separadas las dependencias de código y las restricciones SQL.
-doc=pdf.open();toc=[]
-page('Datos relacionados por la aplicación',1000,770)
-mx[-1].set('id','logical')
-label(34,22,920,40,'Relaciones que gestiona la aplicación',26,ink,True)
-label(34,68,925,37,'Las líneas discontinuas indican dónde busca la aplicación un dato. PostgreSQL no impone estas asociaciones mediante claves foráneas.',14,gray)
-for j,(a,b) in enumerate([
- ('student_item_views.item_id + item_type','materials.id o tasks.id según el tipo de recurso'),
- ('classroom_reports.item_id','Recurso reportado en el aula'),
- ('audit_logs.entity + entity_id','Registro al que se refiere la operación'),
- ('colegio_scholarships.studentId en el navegador','profiles.id del estudiante'),
- ('colegio_inventory_loans.assetId en el navegador','colegio_inventory_assets.id del bien prestado'),
- ('colegio_inventory_mains.assetId en el navegador','colegio_inventory_assets.id del bien en mantenimiento')]):
- y=116+j*54;u=box(34,y,422,42,a,teal,pale,12);v=box(544,y,422,42,b,teal,white,12)
- edge(u,v,[(456,y+21),(544,y+21)],teal,True)
-for j,(t,s) in enumerate([
- ('Datos del dispositivo','El inventario identifica al docente por nombre. Becas, bienes, préstamos y mantenimiento dependen del navegador. También hay datos locales de progreso, medallas y copias de movimientos.'),
- ('Archivos','Las rutas de inscripción y entrega remiten a los depósitos privados enrollments y task-submissions. Los recursos de contenido usan también materiales e imagenes-contenido. Una ruta guardada como texto no garantiza que exista el archivo.'),
- ('Alcance del modelo','El diagrama incluye las tablas del proyecto y la referencia de identidad. Las tablas históricas ajenas al alcance quedan fuera. Los cuestionarios se guardan como actividades en tasks y sus intentos en quiz_attempts.'),
- ('Servicios de noticias','La portada y la API de Vercel consultan school_news. El servidor Express consulta news. Su esquema alternativo también define admissions. La existencia de un servicio en el repositorio no acredita su despliegue.')]):
- x=34+j%2*480;y=458+j//2*143
- label(x,y,450,23,t,15,wine,True);label(x,y+25,444,99,s,13,ink)
-X.ElementTree(mx).write(out/'Modelo-general.drawio',encoding='utf-8',xml_declaration=True)
-toc.append([1,'Relaciones de la aplicación',1])
-names=list(tables)
-for i in range(8):
+
+label(46,1090,1800,33,'Tablas independientes incluidas en las pruebas',24,ink,True)
+label(46,1128,1800,23,'Estas cuatro tablas no tienen claves foráneas declaradas. Una inscripción al plantel y la matrícula en una materia son operaciones distintas.',16,gray)
+stand=[n for n in tables if n not in nodes];assert len(stand)==4
+for j,n in enumerate(stand):card(n,46+j*458,1172,432,83,steel,'PK  id     ·     '+tables[n][0])
+label(46,1280,1808,27,'Límites del modelo técnico',18,wine,True)
+label(46,1313,1790,63,'Las pruebas usaron roles simulados y se revirtieron. Mis clases y Control Clases tienen una consulta ambigua. La configuración de períodos falló y queda fuera. Los pagos se comprobaron solo como cambios de estado. item_id y entity_id son referencias de la aplicación sin clave foránea al objeto indicado.',16,gray)
+poster('Modelo-tecnico',list(tables))
+fresh();names=list(tables);num=math.ceil(len(names)/4)
+
+
+for i in range(num):
  page('Campos',1000,770,False)
- label(30,15,920,34,'Diccionario de datos     /     '+str(i+1)+' de 8',23,ink,True)
+ label(30,15,920,34,f'Anexo SQL     /     Diccionario de datos     /     {i+1} de {num}',23,ink,True)
  label(30,52,945,22,'PK identifica la fila. Varios campos PK forman una sola clave. FK indica la tabla destino y siempre apunta a id. El signo ? permite NULL.',12,gray)
  toc.append([1,'Campos '+str(i*4+1)+' a '+str(min(i*4+4,len(names))),p.number+1])
  for j,n in enumerate(names[i*4:i*4+4]):
@@ -261,38 +280,59 @@ for i in range(8):
    label(x+287,yy,169,15,('PK   ' if k in pk.get(n,['id']) else '')+('FK  '+ref.replace(',',', ') if ref else ''),10.3,wine,True)
   if n in uq:label(x+12,y+281,433,18,'Combinación única    '+uq[n],11,blue,True)
  label(30,735,940,17,'Francisca Elena Burgos     /     08.12.2026     /     Los nombres sin prefijo pertenecen a public. Consulte la última página para las restricciones repetidas.',10,gray)
-page('Notas',1000,770,False);toc.append([1,'Alcance y restricciones repetidas',p.number+1])
-label(36,24,920,42,'Cómo interpretar el modelo',26,ink,True)
-for j,(t,s) in enumerate([
- ('Alcance del levantamiento',f'El modelo del proyecto al 8 de diciembre de 2026 incluye 29 tablas públicas y aula_private.login_limits. De auth.users se muestran solo id y email para situar la identidad. Se representan {len(links)} referencias distintas entre campos y tablas. Se omiten los esquemas internos del proveedor, los valores de las filas, las políticas de acceso y los valores predeterminados.'),
- ('Cardinalidad y claves compuestas','Cada referencia obligatoria elige un origen y cada referencia opcional admite también NULL. Un origen puede tener muchas filas dependientes. En profiles, id es también la clave primaria, por lo que cada cuenta admite como máximo un perfil. En las claves únicas con campos opcionales, PostgreSQL puede admitir varias filas con NULL.'),
- ('Reportes de aula','classroom_reports.student_id referencia tanto profiles como auth.users. Para class_id se observaron dos restricciones hacia classes con acciones de borrado diferentes, SET NULL y CASCADE. Conviene revisar la intención y probar el borrado en un entorno aislado antes de modificar esas reglas.'),
- ('Actividades y entregas','tasks.lesson_id repite la referencia a lessons. En task_submissions y quiz_attempts se repite la unicidad del par actividad y estudiante. El gráfico agrupa las restricciones equivalentes. Una calificación en grades y la puntuación de una entrega se almacenan por separado.'),
- ('Lectura junto a los flujos','Las flechas del modelo físico salen de la tabla referenciada. En el mapa lógico de la primera página, las flechas discontinuas siguen la búsqueda desde el campo hasta su destino. La tabla auth.users se dibuja dos veces en el plano general para que se pueda seguir cada vínculo con claridad.'),
- ('Fuentes y límites de verificación','El catálogo se contrastó con el código de la plataforma escolar. Los diagramas describen rutas, operaciones y decisiones principales. Los componentes complementarios pueden carecer de una ruta activa. La presencia de un flujo no acredita una prueba de extremo a extremo ni concede permisos al usuario.')]):
+
+
+page('Notas',1000,770,False);toc.append([1,'Cómo interpretar las claves',p.number+1])
+label(36,24,920,42,'Cómo interpretar las claves',26,ink,True)
+notes=[
+ ('Dos alcances',f'El modelo público solo usa school_news y school_events. El anexo técnico reúne {len(tables)} entidades y {len(links)} referencias distintas de las operaciones SQL verificadas. Los campos describen la estructura de esas tablas. No se probó cada columna. De auth.users se muestran únicamente id y email.'),
+ ('Identidad y cardinalidad','Un perfil corresponde a una cuenta. Cada cuenta admite como máximo un perfil. Para las demás referencias, una fila de origen admite cero o muchas filas dependientes. El signo ? indica que la clave foránea admite NULL. Las claves primarias compuestas se leen en conjunto.'),
+ ('Incidencias del aula','classroom_reports.student_id referencia a profiles y a auth.users. Las dos restricciones sobre class_id apuntan a classes con acciones de borrado distintas, SET NULL y CASCADE. El diagrama agrupa el mismo vínculo. No se probó el borrado.'),
+ ('Actividades y entregas','tasks.lesson_id repite su referencia a lessons. En task_submissions y quiz_attempts se repite la restricción de unicidad por actividad y estudiante. Los cuestionarios se almacenan en tasks. La nota por período pertenece a grades.'),
+ ('Lectura del plano','Las flechas parten de la tabla referenciada. Una línea puede reunir varios campos. auth.users se repite visualmente para evitar cruces. Las fuentes Mermaid separan las referencias por campo. Los identificadores sin clave foránea no generan líneas.'),
+ ('Evidencia','Las fichas P documentan pruebas sin sesión en el sitio publicado. Las fichas S documentan operaciones aisladas bajo roles de PostgreSQL. Consulte la revisión para conocer los fallos de integración antes de interpretar un flujo como disponible en la interfaz.')]
+for j,(t,s) in enumerate(notes):
  y=84+j*110;label(36,y,920,23,t,16,wine,True);label(36,y+22,915,76,s,14,ink)
-doc.set_toc(toc);doc.save(out/'Diccionario-de-datos.pdf',garbage=4,deflate=True)
+finish('Diccionario-de-datos',False)
+fresh();page('Resultados',editable=False);toc.append([1,'Resultado y criterio',1])
+heading('Auditoría funcional    /    08.12.2026','Qué funciona y hasta dónde se probó','U.E.P. Francisca Elena Burgos    /    Revisión del código a738ad3 y del sitio publicado')
+summary=[
+ ('5 recorridos observados en el navegador','Se comprobó navegación, lectura de portada, el primer paso de inscripción, rechazo de credenciales y redirecciones. La prueba se hizo sin cuentas. Ningún panel privado queda certificado de extremo a extremo.'),
+ ('14 fichas técnicas independientes','Se simularon roles en Supabase con filas ficticias. Cada bloque terminó con una excepción intencional que revirtió los cambios. Las operaciones SQL se documentan aparte, incluso cuando la pantalla asociada falla.'),
+ ('Fallo de las funciones de Vercel','POST /api/admissions y POST /api/contact con un objeto vacío devolvieron 500 en vez del 400 previsto. GET /api/news también devolvió 500. Vercel indicó FUNCTION_INVOCATION_FAILED. No se enviaron correos ni solicitudes válidas.'),
+ ('Fallo al consultar las materias','Mis clases y Control Clases solicitan classes con profiles(full_name). PostgREST devolvió HTTP 300 y PGRST201. Hay dos caminos hacia profiles. La pantalla debe seleccionar explícitamente el docente y volver a probar la navegación.'),
+ ('Fallo al configurar los períodos','La escritura de active_terms en system_settings como administrador escolar devolvió 42501. El docente no obtuvo una fila. Guardar una nota directamente sí funcionó. La interfaz debe comprobar el resultado de cada escritura.'),
+ ('Cómo leer las páginas siguientes','Los números corresponden a las 46 fichas anteriores. Web y Parcial indican qué tramos se conservaron. Base señala evidencia SQL. Local, Mixto, Sin ruta y Pendiente precisan el motivo de exclusión. Fallo indica un error reproducido.')]
+for j,(t,s) in enumerate(summary):
+ y=136+109*j;label(36,y,548,22,t,14,wine if j in [2,3,4] else teal,True);label(36,y+25,548,70,s,12,ink,shrink=True)
+foot('1 / 7',None)
+for i in range(6):
+ a=i*8;b=min(a+8,len(review));title=f'Fichas anteriores {a+1:02} a {b:02}'
+ page(title,editable=False);toc.append([1,title,p.number+1])
+ heading('Revisión de cobertura   /   evidencia por proceso',title,'P remite al portal. S remite al anexo SQL. Los números antiguos se mantienen solo en esta revisión.')
+ for j,(title,status,s) in enumerate(review[a:b]):
+  y=134+82*j;rule(36,y,548)
+  label(36,y+5,33,22,f'{a+j+1:02}',12,gray,True)
+  label(69,y+5,394,22,title,13,ink,True,shrink=True)
+  label(460,y+5,122,22,status,12,wine if status=='Fallo' else teal if status in ['Web','Parcial'] else blue,True,'right')
+  label(69,y+27,511,45,s,11.7,gray,shrink=True)
+ foot(f'{i+2} / 7',None)
+finish('Verificacion',False)
 assert not errors,errors
-fl=pdf.open(out/'Flujos-por-modulo.pdf')
-assert len(fl)==len(flows)+1 and sorted(v['page'] for v in fl[0].get_links())==list(range(1,len(fl)))
-for i in range(1,len(fl)):
- assert [v['page'] for v in fl[i].get_links()]==[0]
- one=pdf.open();one.insert_pdf(fl,from_page=i,to_page=i,links=False)
- one.save(tmp/(f'{i:02}-'+slug(flows[i-1][1])+'.pdf'),garbage=4,deflate=True)
-for name,count in [('Modelo-general',2),('Flujos-por-modulo',len(flows))]:
+for name,count in [('Modelo-general',1),('Modelo-tecnico',1),('Flujos-por-modulo',len(web)),('Operaciones-SQL',len(tech))]:
  pages=X.parse(out/(name+'.drawio')).getroot()
- assert len(pages)==count and len({v.get('id') for v in pages})==count
+ assert len(pages)==count
  for d in pages:
   ids={v.get('id') for v in d.iter('mxCell') if v.get('vertex')}
   for e in d.iter('mxCell'):
    if e.get('edge'):assert {e.get('source'),e.get('target')}<=ids
 with zipfile.ZipFile(out/'Diagramas.zip','w',zipfile.ZIP_DEFLATED) as z:
- for path in sorted(tmp.iterdir()):z.write(path,'flujos/'+path.suffix[1:]+'/'+path.name)
- for path in sorted(out.iterdir()):
-  if path.is_file() and path.suffix in ['.pdf','.drawio','.png','.svg','.mmd','.md']:z.write(path,path.name)
- for path in root.iterdir():
-  if path.suffix in ['.txt','.py']:z.write(path,'fuentes/'+path.name)
+ for f in sorted(tmp.iterdir()):z.write(f,('Portal/' if f.name.startswith('P') else 'Anexo-SQL/')+f.suffix[1:]+'/'+f.name)
+ for f in sorted(out.iterdir()):
+  if f.suffix in ['.pdf','.drawio','.png','.svg','.mmd','.md']:z.write(f,f.name)
+ for f in sorted(root.iterdir()):
+  if f.suffix in ['.txt','.py','.sql','.mjs']:z.write(f,'fuentes/'+f.name)
 with zipfile.ZipFile(out/'Diagramas.zip') as z:
  assert z.testzip() is None
- assert sum(n.startswith('flujos/') for n in z.namelist())==3*len(flows)
-print(len(tables),'entidades,',len(links),'referencias distintas. Enlaces, archivos editables y ZIP verificados.')
+ assert sum(n.startswith(('Portal/','Anexo-SQL/')) for n in z.namelist())==3*(len(web)+len(tech))
+print(len(web),'web,',len(tech),'SQL,',len(tables),'entidades técnicas,',len(links),'referencias,',len(review),'fichas revisadas')

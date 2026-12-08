@@ -1,41 +1,51 @@
-# Diagramas de la plataforma escolar
+# Diagramas verificados de la plataforma escolar
 
-U.E.P. Francisca Elena Burgos · 8 de diciembre de 2026 · Alcance de la plataforma escolar
+U.E.P. Francisca Elena Burgos · 8 de diciembre de 2026 · [Código examinado](https://github.com/Skylive1/eb-francisca-burgos/tree/a738ad3) · [Sitio comprobado](https://eb-francisca-burgos.vercel.app/)
 
-## Consultar
+## Qué se puede demostrar en el portal
 
-- [Flujos por módulo](Flujos-por-modulo.pdf) contiene un índice interactivo y 46 procesos. Seleccione el número al pie para regresar. Cada ficha identifica el actor, una decisión principal, los resultados, los datos y el código correspondiente.
-- [Modelo entidad-relación general](Modelo-general.pdf) reúne 29 tablas de `public`, una de `aula_private` y la referencia a `auth.users`. También está disponible en [PNG](Modelo-general.png) y [SVG](Modelo-general.svg).
-- [Diccionario de datos](Diccionario-de-datos.pdf) detalla campos, tipos, claves y nulabilidad. La primera página muestra vínculos que gestiona la aplicación. La última explica las restricciones repetidas del catálogo.
-- [Descargar el paquete completo](Diagramas.zip) para obtener además cada flujo por separado en PDF, PNG y Mermaid.
+- [Flujos observados en producción](Flujos-por-modulo.pdf) · [Editar en draw.io](Flujos-por-modulo.drawio)
+- [Modelo de datos del alcance público](Modelo-general.pdf) · [PNG](Modelo-general.png) · [SVG](Modelo-general.svg) · [draw.io](Modelo-general.drawio) · [Mermaid](Modelo-general.mmd)
+- [Verificación de las 46 fichas anteriores](Verificacion.pdf) · [Detalle por ficha](fuentes/revision.txt)
+- [Descargar todo](Diagramas.zip), incluidos los diagramas individuales en PDF, PNG y Mermaid.
 
-## Cobertura
+Se usó el sitio publicado sin credenciales de usuarios reales. Las cinco fichas P terminan en el último paso observado. No equivalen a cinco módulos completos. La ausencia de una función de este grupo puede significar que requiere una cuenta, que falló una prueba o que no se encontró una ruta activa. El informe distingue los motivos.
 
-| Área | Fichas |
+| Ficha | Evidencia |
 | --- | --- |
-| Portal público | 01 a 05 |
-| Acceso y cuentas | 06 a 11 |
-| Enseñanza y evaluación | 12 a 24 |
-| Comunicación y acompañamiento | 25 a 31 |
-| Administración y servicios | 32 a 40 |
-| Componentes complementarios | 41 a 44 |
-| Servicios técnicos | 45 y 46 |
+| P01 | Cargaron Inicio, Academia, Nosotros, Términos y Privacidad. |
+| P02 | La portada mostró su sección de novedades. Las consultas de Home.tsx a school_news y school_events respondieron 200 y cero filas. El código usa contenido de respaldo en ese caso. |
+| P03 | El formulario vacío no avanzó. Con datos ficticios válidos pasó de alumno a representante. Se detuvo antes de subir archivos o enviar la inscripción. |
+| P04 | El portal rechazó un correo ficticio y una contraseña inválida. No se verificó el ingreso correcto. |
+| P05 | Sin sesión, /dashboard y /profesor terminaron en /portal. La ruta /admin terminó en /admin-login. |
 
-Un módulo puede ocupar varias fichas cuando intervienen distintos actores u operaciones. Los flujos describen las decisiones principales del código. Las fichas complementarias indican cuándo la ruta de acceso está por confirmar. El modelo cubre las entidades del proyecto y omite tablas históricas ajenas a su alcance. Las becas y el inventario institucional usan almacenamiento del navegador.
+El modelo público tiene dos tablas sin relación física entre ellas. La navegación informativa usa contenido del sitio. El paso de inscripción observado aún no persiste una fila. Las pruebas de acceso no demostraron una lectura de perfiles. Añadir una relación entre estas pantallas inventaría un vínculo de base de datos.
 
-El modelo físico agrupa las flechas que comparten origen y destino. Cada campo FK conserva su nombre y el signo ? indica que admite NULL. El archivo Mermaid separa los vínculos por campo. El catálogo documenta estructura y omite los registros personales.
+## Modelo general de las operaciones comprobadas en Supabase
 
-## Editar y reconstruir
+- [Modelo técnico de 22 entidades y 27 referencias](Modelo-tecnico.pdf) · [PNG](Modelo-tecnico.png) · [SVG](Modelo-tecnico.svg) · [draw.io](Modelo-tecnico.drawio) · [Mermaid](Modelo-tecnico.mmd)
+- [14 flujos de operaciones SQL](Operaciones-SQL.pdf) · [Editar en draw.io](Operaciones-SQL.drawio)
+- [Diccionario de las tablas del anexo](Diccionario-de-datos.pdf)
 
-Abra [los flujos](Flujos-por-modulo.drawio) o [el modelo y el mapa lógico](Modelo-general.drawio) en diagrams.net. Cada pestaña es editable. También puede modificar el [modelo Mermaid](Modelo-general.mmd).
+Las dos tablas públicas también aparecen en este modelo. Los recuentos se solapan. Cada entidad participa en una operación probada o en su identidad y cada referencia procede de pg_constraint. Se agrupan las restricciones repetidas. Los campos describen el esquema y su inclusión no implica haber ensayado cada columna.
 
-Para regenerar la entrega, edite las fuentes en `fuentes/` y ejecute desde esta carpeta con Python 3.11 o posterior y PyMuPDF 1.28.2.
+Se ejecutaron dos bloques de prueba con identificadores aleatorios, identidades temporales y roles anon o authenticated. Se fijó el sujeto de la sesión para simular estudiante, docente y administración. Cada bloque registró los resultados por operación y terminó con una excepción deliberada para revertir los cambios. No se usaron cuentas personales ni se conservaron filas de prueba. Estas pruebas se realizaron por debajo de la interfaz, sin validar archivos, entrega de correos, sincronización en tiempo real ni el funcionamiento completo de los paneles.
 
-```sh
-python -m pip install PyMuPDF==1.28.2
-python fuentes/generar.py
-```
+## Fallos reproducidos
 
-El generador funciona sin conexión a la base. Sobrescribe los documentos derivados, incluidos los archivos draw.io. Guarde aparte cualquier edición manual. Si cambia el esquema o el número de procesos, ajuste también las posiciones, las leyendas y las comprobaciones del generador.
+| Área | Prueba y resultado | Qué falta antes de incorporarla |
+| --- | --- | --- |
+| Admisiones y contacto | Los formularios se muestran. POST con JSON vacío a /api/admissions y /api/contact devolvió 500 FUNCTION_INVOCATION_FAILED. El código prevé 400. | Revisar los registros de Vercel, repetir la validación y ensayar un envío autorizado. |
+| API de noticias | GET /api/news devolvió el mismo 500. La portada consulta Supabase directamente. | Verificar la función por separado. |
+| Mis clases y Control Clases | La consulta classes con select=*,profiles(full_name) devolvió HTTP 300 PGRST201. PostgREST encontró la relación del instructor y otra a través de student_class_access. | Especificar la relación del instructor, por ejemplo profiles!classes_instructor_id_fkey(full_name), y probar ambos listados con sesión. |
+| Configuración de lapsos | El upsert de active_terms en system_settings devolvió 42501 bajo el rol administrativo escolar. La lectura docente no devolvió fila. GestionCalificaciones.jsx no verifica el error de esa escritura. | Revisar la política y la confirmación del guardado. Verificar que el docente vea el cambio al recargar. |
 
-En `flujos.txt` cada línea de proceso contiene título, actor, código, datos, dos pasos, decisión, dos ramas de cuatro campos y una nota. En `esquema.txt` cada fila contiene tabla, descripción y campos. El signo > introduce destinos de claves foráneas. Los tipos abreviados, claves compuestas y pares únicos se definen en el generador.
+No se modificaron las políticas ni la aplicación durante esta auditoría. Sin una cuenta de prueba sigue pendiente recorrer cada panel, completar una inscripción con archivos, trabajar sobre una materia, entregar y calificar, abrir el boletín y conciliar pagos. Las becas y el inventario son locales. Quedaron fuera de ambos modelos. El informe identifica también componentes sin acceso confirmado y servicios auxiliares.
+
+## Reproducir la documentación
+
+Desde esta carpeta, con Python 3.11 o posterior y PyMuPDF 1.28.2, ejecutar `python fuentes/generar.py`. El generador reconstruye los documentos a partir de la evidencia registrada. No vuelve a probar el sitio. Guardar aparte las ediciones manuales de draw.io antes de regenerar.
+
+Las fuentes están en [flujos.txt](fuentes/flujos.txt), [operaciones.txt](fuentes/operaciones.txt), [esquema.txt](fuentes/esquema.txt) y [revision.txt](fuentes/revision.txt). La revisión usa el orden del documento anterior. El esquema usa ? para campos anulables y > para referencias.
+
+En la raíz del repositorio, `node --test tests/security.test.cjs` pasó 13 pruebas con dobles de servicio. La prueba `node --env-file=.env.local tests/public-access.mjs` confirmó 20 denegaciones de lectura anónima y tres rechazos de la función protegida. Estas comprobaciones complementan la revisión de las pantallas. Las versiones anteriores de los diagramas se conservan en el historial de Git.

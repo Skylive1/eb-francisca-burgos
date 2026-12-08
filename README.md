@@ -1,6 +1,6 @@
 ## Aula virtual
 
-[Seguridad y pruebas](docs/SEGURIDAD-AULA.md) · [Flujos por módulo, modelo entidad-relación general y diccionario](docs/diagramas/proyecto/README.md) · [Resumen del aula](docs/diagramas/Diagramas-aula.pdf)
+[Seguridad y pruebas](docs/SEGURIDAD-AULA.md) · [Diagramas verificados del portal y anexo técnico de Supabase](docs/diagramas/proyecto/README.md) · [Resultado de la auditoría](docs/diagramas/proyecto/Verificacion.pdf)
 
 # Getting Started with Create React App
 

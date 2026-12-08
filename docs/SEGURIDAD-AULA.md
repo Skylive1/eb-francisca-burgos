@@ -19,4 +19,4 @@ Las políticas limitan los datos por usuario, matrícula y docente. Las entregas
 
 Las solicitudes de cambio son el flujo de la interfaz escolar. Las opciones de autoservicio del proveedor Auth se administran por separado. Los cuestionarios todavía calculan la puntuación en el cliente. La vista de un recurso indica apertura, no lectura efectiva. La identidad del dispositivo se estima con datos del navegador. Revisar las cuentas privilegiadas existentes y los registros históricos de acceso por la exposición previa.
 
-[Diagramas del aula](diagramas/Diagramas-aula.pdf) · [Flujo editable](diagramas/flujo.mmd) · [Modelo editable](diagramas/entidad-relacion.mmd)
+[Flujos verificados, modelos y alcance por módulo](diagramas/proyecto/README.md)

@@ -16,16 +16,7 @@ notifications|Aviso al usuario|id:u user_id?:u>profiles title? message? type? re
 audit_logs|Bitácora de operaciones|id:u user_id?:u>profiles user_role action entity entity_id? details?:j user_agent? created_at:z category status actor_name? actor_email? actor_id_card? summary?
 wellness_reports|Reporte de bienestar|id:u created_at:z student_id?:u>profiles mood_score?:i topic? message? status? priority? is_anonymous?:b admin_notes?
 transactions|Movimiento financiero|id:u student_id:u>profiles amount:n concept status? due_date?:d paid_at?:z created_at?:z payment_reference? file_url?
-qr_access_logs|Registro de acceso QR|id:u student_id?:u>profiles scanner_id?:u>profiles created_at?:z
-admissions|Solicitud de admisión|id:i parent_name email phone student_name grade message? created_at?:z
 enrollments|Inscripción al plantel|id:u student_name student_id_card grade_to_enroll birth_date?:d representative_name representative_id_card representative_phone? representative_email? payment_reference? status? cupo_file_url? partida_file_url? pago_file_url? created_at?:z
-mailbox_messages|Buzón institucional|id:u subject message is_anonymous?:b status? created_at?:z
 school_news|Noticias de portada|id:u created_at:z title content? image_url? link_url? gallery_urls?:j
 school_events|Eventos institucionales|id:u created_at:z title description? image_url? event_date?:d link_url? gallery_urls?:j
 vlog_posts|Publicaciones audiovisuales|id:u created_at:z title description? thumbnail_url? video_url? category? link_url? gallery_urls?:j
-pills_knowledge|Fichas de conocimiento|id:u created_at:z title front_content? back_content? category?
-vlog_pills|Cápsulas audiovisuales|id:u title description? video_url? thumbnail_url? type? created_at?:z
-news|Noticias de la API|id:i image_key category date title desc full_desc is_featured?:b
-news_events|Publicaciones y eventos|id:u title content? image_url? type? event_date?:d created_at?:z
-system_settings|Configuración institucional|key value?:j updated_at?:z
-aula_private.login_limits|Límite de intentos por identificador|key_hash started:z attempts:i
