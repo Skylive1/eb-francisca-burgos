@@ -1,6 +1,6 @@
 # Cuestionarios y calificación
 
-La versión local necesita la migración `20261210140000_cuestionarios.sql`. Coordina su instalación con la actualización de los portales. El cliente anterior deja de poder guardar intentos directamente.
+Francisco ya tiene aplicada la migración `20261210140000_cuestionarios.sql`. En otros entornos coordina su instalación con la actualización de los portales. El cliente anterior deja de poder guardar intentos directamente.
 
 El editor envía preguntas y opciones. Antes de guardar, PostgreSQL separa las soluciones en `quiz_keys`, vinculada por `quiz_id` a `tasks.id`. La política de lectura comprueba al docente asignado y la revisión de la actividad. El estudiante recibe preguntas y opciones. Al responder, `submit_quiz` verifica la matrícula, la revisión y las opciones, calcula el resultado y registra el intento y su auditoría. Solo admite un intento por estudiante y actividad. Una edición concurrente obliga a recargar.
 

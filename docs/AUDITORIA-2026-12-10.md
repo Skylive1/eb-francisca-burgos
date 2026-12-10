@@ -1,7 +1,9 @@
 # Auditoría funcional y de seguridad del colegio
 10 de diciembre de 2026 · Web pública, administración, profesores y estudiantes
 
-**Resultado.** La versión corregida compila en ambas copias y pasa las pruebas locales. El sitio publicado sigue en la versión anterior. Quedan pendientes la rotación de una clave, la instalación coordinada de tres migraciones y la verificación con sesiones autorizadas. No se enviaron correos, no se crearon cuentas ni se modificó la base del colegio. Los módulos retirados de retos y cafetín quedan fuera.
+> Actualización posterior. Las tres migraciones y la función ya se instalaron en Francisco. Se retiró la pausa de Vercel. Consulta el [registro de instalación](INSTALACION-2026-12-10.md) antes de seguir los pasos históricos de este informe.
+
+**Resultado de la auditoría previa al despliegue.** La versión corregida compila en ambas copias y pasa las pruebas locales. El sitio publicado sigue en la versión anterior. Quedan pendientes la rotación de una clave, la instalación coordinada de tres migraciones y la verificación con sesiones autorizadas. No se enviaron correos, no se crearon cuentas ni se modificó la base del colegio. Los módulos retirados de retos y cafetín quedan fuera.
 
 ## Seguridad prioritaria
 
@@ -86,11 +88,11 @@ La compilación debe recibir las variables públicas de Supabase. Si el archivo 
 
 Con Chrome y Playwright disponibles ejecuta `node tests/public-forms.mjs`. Los recorridos adicionales de las tres demostraciones se ejecutaron con utilidades locales fuera del repositorio. Con `@electric-sql/pglite` instalado o su ruta indicada en `PGLITE_MODULE`, ejecuta `node tests/isolated-db.cjs` y `node tests/records-db.cjs`. La comprobación pública independiente es `node --env-file=../.env.local tests/public-access.mjs`.
 
-## Entrega en GitHub
+## Primera entrega en GitHub (histórico)
 
 La revisión enviada a main lleva la marca `[esperar-supabase-20261210]`. La regla temporal de `vercel.json` pide omitir el despliegue automático de ese cambio mientras se prepara la base. Un envío posterior sin la marca puede desplegarse. Cuando la base y la función estén listas, retirar `ignoreCommand` en el siguiente cambio para recuperar la configuración habitual del proyecto y comprobar el despliegue.
 
-## Orden para publicar
+## Plan original de publicación (histórico)
 
 1. Revocar la clave anterior, revisar su uso y configurar `GEMINI_API_KEY` y `GEMINI_MODEL` únicamente en el servidor. Mantener EmailJS y la prueba de correo aplazada.
 2. Confirmar el proyecto Francisco, respaldar y ensayar con una copia de su esquema. Conciliar migraciones, revisar duplicados de intentos, formatos históricos de cuestionarios, comprobantes y rutas de inscripción. Comprobar las políticas existentes y los permisos de Storage. Evitar reaplicar migraciones antiguas.

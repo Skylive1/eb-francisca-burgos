@@ -1,6 +1,6 @@
 # Colegio Francisca Elena Burgos
 
-Web pública y aula virtual en React, Vite y Supabase. Consulta la [auditoría del 10 de diciembre](docs/AUDITORIA-2026-12-10.md) antes de publicar. Incluye cambios de base de datos que deben instalarse junto con el nuevo cliente.
+Web pública y aula virtual en React, Vite y Supabase. Consulta la [auditoría del 10 de diciembre](docs/AUDITORIA-2026-12-10.md) y el [registro de instalación en Francisco](docs/INSTALACION-2026-12-10.md). Las tres migraciones del día 10 ya están aplicadas en ese proyecto.
 
 ## Desarrollo
 
