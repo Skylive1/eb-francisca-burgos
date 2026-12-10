@@ -1,8 +1,34 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
+const { pathToFileURL } = require('node:url');
+const { localFile } = require('./routes.cjs');
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'school',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+  },
+]);
+const origin = app.isPackaged
+  ? 'school://portal'
+  : new URL(process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173').origin;
 let mainWindow;
+function trusted(url) {
+  return url.startsWith(origin + '/');
+}
+function handle(channel, callback) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (
+      !mainWindow ||
+      event.sender !== mainWindow.webContents ||
+      event.senderFrame !== event.sender.mainFrame ||
+      !trusted(event.senderFrame.url)
+    )
+      throw Error('Origen no autorizado');
+    return callback(event, ...args);
+  });
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -16,22 +42,15 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      webSecurity: true
+      webSecurity: true,
     },
-    autoHideMenuBar: false
+    autoHideMenuBar: false,
   });
 
-  const isDev = !app.isPackaged;
-
-  if (isDev) {
-    // En desarrollo, cargar exclusivamente la Terminal de Acceso Administrativo
-    const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
-    mainWindow.loadURL(`${devUrl}/admin-login`);
-  } else {
-    // En producción, cargar la Terminal de Acceso Administrativo
-    const indexPath = path.join(__dirname, '../dist/index.html');
-    mainWindow.loadFile(indexPath, { hash: '/admin-login' });
-  }
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!trusted(url)) event.preventDefault();
+  });
+  mainWindow.loadURL(origin + '/admin-login');
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -39,19 +58,19 @@ function createWindow() {
 }
 
 // Handler IPC: Obtener lista de impresoras locales instaladas
-ipcMain.handle('get-printers', async () => {
+handle('get-printers', async () => {
   if (!mainWindow) return [];
   return await mainWindow.webContents.getPrintersAsync();
 });
 
 // Handler IPC: Impresión silenciosa directa para recibos de pago y tickets
-ipcMain.handle('print-silent', async (event, options = {}) => {
+handle('print-silent', async (event, options = {}) => {
   if (!mainWindow) return false;
   try {
     const printOptions = {
       silent: options.silent !== undefined ? options.silent : true,
       printBackground: true,
-      deviceName: options.printerName || ''
+      deviceName: options.printerName || '',
     };
     return new Promise((resolve) => {
       mainWindow.webContents.print(printOptions, (success, errorType) => {
@@ -66,13 +85,11 @@ ipcMain.handle('print-silent', async (event, options = {}) => {
 });
 
 // Handler IPC: Guardar archivo nativo de Windows (Excel/PDF)
-ipcMain.handle('save-file', async (event, { defaultName, content, type }) => {
+handle('save-file', async (event, { defaultName, content, type }) => {
   const { filePath } = await dialog.showSaveDialog(mainWindow, {
     title: 'Guardar Reporte Administrativo',
     defaultPath: defaultName || 'Reporte_Colegio.xlsx',
-    filters: [
-      { name: 'Documentos', extensions: ['xlsx', 'pdf', 'csv', 'txt'] }
-    ]
+    filters: [{ name: 'Documentos', extensions: ['xlsx', 'pdf', 'csv', 'txt'] }],
   });
 
   if (filePath) {
@@ -82,11 +99,23 @@ ipcMain.handle('save-file', async (event, { defaultName, content, type }) => {
   return { success: false };
 });
 
-ipcMain.handle('get-app-version', () => {
+handle('get-app-version', () => {
   return app.getVersion();
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  if (app.isPackaged)
+    protocol.handle('school', async (request) => {
+      const file = localFile(request.url, path.join(__dirname, '../dist'));
+      if (!file || request.method !== 'GET') return new Response(null, { status: 404 });
+      try {
+        return await net.fetch(pathToFileURL(file).href);
+      } catch {
+        return new Response(null, { status: 404 });
+      }
+    });
+  createWindow();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

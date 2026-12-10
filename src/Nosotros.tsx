@@ -1,17 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { 
-  Shield, 
-  Target, 
-  Award, 
-  Users, 
-  Clock, 
-  Globe, 
-  BookOpen,
-  Sparkles,
-  ChevronRight,
-  ArrowRight
-} from 'lucide-react';
+import { Shield, Target, Award, Sparkles, ArrowRight } from 'lucide-react';
 import franciscaImg from './imagenes/francisca_delmoral.webp';
 import videoDeportes from './Video/deportes.mp4';
 import imgPasillo from './imagenes/campus/pasillo.jpg';
@@ -20,40 +9,6 @@ import imgCafetin from './imagenes/campus/cafetin.jpg';
 const Nosotros = () => {
   return (
     <>
-      {/* Hero Section */}
-      <section className="relative min-h-[60vh] flex items-center overflow-hidden bg-vinotinto-dark pt-[16vh] pb-16">
-        <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-gradient-to-br from-vinotinto-dark via-vinotinto to-vinotinto-dark opacity-95"></div>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_40%,rgba(184,134,11,0.12),transparent_60%)]"></div>
-          <div className="absolute top-1/3 left-1/4 w-96 h-96 bg-gold/5 blur-[150px] rounded-full"></div>
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-8 w-full text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
-            <motion.span
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.3 }}
-              className="inline-flex items-center gap-3 bg-white/5 backdrop-blur-md text-gold border border-white/10 px-6 py-2.5 rounded-full text-[11px] font-black uppercase tracking-[0.3em] mb-8 shadow-xl"
-            >
-              Nuestra Identidad
-            </motion.span>
-
-            <h2 className="text-5xl lg:text-8xl font-display font-black mb-6 leading-[0.95] tracking-tighter text-white drop-shadow-2xl italic">
-              Nuestra <span className="text-gold italic">Institución</span>
-            </h2>
-
-            <p className="text-xl text-white/60 mb-10 max-w-2xl mx-auto font-medium leading-relaxed">
-              Conozca la historia, los valores y el proyecto educativo que nos define como referentes de excelencia en la región.
-            </p>
-          </motion.div>
-        </div>
-      </section>
-
       {/* Historia Section */}
       <section className="py-32 px-8 bg-white relative overflow-hidden">
         <div className="max-w-7xl mx-auto">

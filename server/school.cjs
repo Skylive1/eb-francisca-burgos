@@ -1,13 +1,15 @@
 // Keep configuration and network access inside the request, after validation.
 function fields(body, required) {
   const clean = {};
-  for (const k of [...required, 'message']) {
+  for (const k of new Set([...required, 'message'])) {
     const value = body?.[k] ?? '';
     if (typeof value !== 'string' || value.length > (k === 'message' ? 8000 : 320)) return null;
+    if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value) || (k !== 'message' && /[\r\n]/.test(value))) return null;
     clean[k] = value.trim();
     if (required.includes(k) && !clean[k]) return null;
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email) || /[\r\n]/.test(clean.subject || '')) return null;
+  if (!/^[^\s@,;<>:"\\]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(clean.email)) return null;
+  if (clean.phone && (!/^\+?[\d ().-]+$/.test(clean.phone) || !/\d/.test(clean.phone))) return null;
   return clean;
 }
 
@@ -57,4 +59,4 @@ function method(req,res,allowed) {
 }
 
 module.exports = {fields, method, mail, delivery, insert:row=>request('admissions',row),
-  news:()=>request('school_news?select=*&order=created_at.desc')};
+  news:()=>request('school_news?select=id,title,content,image_url,link_url,gallery_urls,created_at&order=created_at.desc')};

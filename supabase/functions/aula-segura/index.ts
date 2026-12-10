@@ -36,6 +36,20 @@ Deno.serve(async req => {
     if(error || !user) return deny()
     const {data:actor}=await admin.from('profiles').select('role').eq('id',user.id).single()
     if(!['admin','director'].includes(actor?.role)) return deny()
+    if(body.action==='resetPassword'||body.action==='deleteUser'){
+      if(typeof body.userId!=='string'||body.userId===user.id)return deny()
+      const {data:target}=await admin.from('profiles').select('id,role').eq('id',body.userId).single()
+      if(!target||!['student','estudiante','teacher','profesor'].includes(target.role))return deny()
+      if(body.action==='deleteUser'){
+        const result=await admin.auth.admin.deleteUser(target.id)
+        if(result.error||result.data.user?.id!==target.id)return deny()
+      }else{
+        if(typeof body.password!=='string'||body.password.trim().length<8)return deny()
+        const result=await admin.auth.admin.updateUserById(target.id,{password:body.password})
+        if(result.error||result.data.user?.id!==target.id)return deny()
+      }
+      return reply({success:true})
+    }
     if(body.action==='approve') {
       const {data:q}=await admin.from('profile_requests').select('id,user_id,field_name,new_value').eq('id',body.requestId).eq('status','pending').single()
       if(!q) return deny()

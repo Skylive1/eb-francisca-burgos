@@ -1,13 +1,7 @@
 import { sendSchoolMail } from './lib/schoolMail';
 import React from 'react';
 import { motion, useInView } from 'framer-motion';
-import {
-  FileText, ClipboardCheck, UserCheck, CreditCard,
-  ArrowRight, CheckCircle2, ChevronRight, Calendar,
-  Phone, Mail, MapPin, Upload, Clock, Shield,
-  GraduationCap, Users, BookOpen, Sparkles, Heart, Globe
-} from 'lucide-react';
-import escudoLogo from './escudo.png';
+import { FileText, UserCheck, CreditCard, ArrowRight, CheckCircle2, ChevronRight, Calendar, Phone, Mail, MapPin, Clock, GraduationCap, Users, BookOpen, Sparkles, Heart } from 'lucide-react';
 
 
 
@@ -136,6 +130,7 @@ const Admisiones = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -143,16 +138,20 @@ const Admisiones = () => {
       const response = await fetch('/api/admissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-School-Delivery': 'browser' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(formData),
+        signal: AbortSignal.timeout(25000)
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Error en el servidor');
+        if (response.status === 400) {
+          setSubmitError('Revise los datos obligatorios, el teléfono y el correo.');
+          return;
+        }
+        throw new Error('Registro sin confirmar');
       }
 
       const result = await response.json();
-      if (!result.success) throw new Error('No se pudo confirmar la solicitud.');
+      if (result.success !== true) throw new Error('No se pudo confirmar la solicitud.');
       let sent = result.notified === true;
       if (result.delivery) {
         try {
@@ -166,10 +165,8 @@ const Admisiones = () => {
       setNotified(sent);
       setIsSubmitted(true);
       setFormData({ parentName: '', email: '', phone: '', studentName: '', grade: '', message: '' });
-      if (sent) setTimeout(() => setIsSubmitted(false), 5000);
-    } catch (error: any) {
-      console.error('Error al enviar admisión:', error);
-      setSubmitError(`Error técnico: ${error.message || 'Revisa la consola'}`);
+    } catch {
+      setSubmitError('No se pudo confirmar el registro. Conservamos sus datos en el formulario. Consulte con Admisiones antes de repetir la solicitud.');
     } finally {
       setIsSubmitting(false);
     }
@@ -177,140 +174,11 @@ const Admisiones = () => {
 
   return (
     <>
-      {/* ===== Hero Section ===== */}
-      <section className="relative min-h-[70vh] flex items-center overflow-hidden bg-vinotinto-dark pt-[16vh] pb-16">
-        <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-gradient-to-br from-vinotinto-dark via-vinotinto to-vinotinto-dark opacity-95"></div>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,rgba(184,134,11,0.15),transparent_60%)]"></div>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_80%,rgba(184,134,11,0.08),transparent_50%)]"></div>
-          {/* Geometric decorations */}
-          <div className="absolute top-20 right-10 w-64 h-64 border border-gold/10 rounded-full opacity-30 animate-pulse"></div>
-          <div className="absolute bottom-10 left-10 w-40 h-40 border border-white/5 rounded-full"></div>
-          <div className="absolute top-1/2 right-1/4 w-96 h-96 bg-gold/5 blur-[150px] rounded-full"></div>
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-8 w-full">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8 }}
-            >
-              <motion.span
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3 }}
-                className="inline-flex items-center gap-3 bg-white/5 backdrop-blur-md text-gold border border-white/10 px-6 py-2.5 rounded-full text-[11px] font-black uppercase tracking-[0.3em] mb-8 shadow-xl"
-              >
-                <span className="w-2 h-2 rounded-full bg-gold animate-pulse shadow-[0_0_10px_#b8860b]"></span>
-                Período Escolar 2026 – 2027
-              </motion.span>
-
-              <h2 className="text-5xl lg:text-7xl font-display font-black mb-6 leading-[0.95] tracking-tighter text-white drop-shadow-2xl">
-                Proceso de <br />
-                <span className="text-gold italic">Admisión</span>
-              </h2>
-
-              <p className="text-xl text-white/60 mb-10 max-w-xl font-medium leading-relaxed">
-                Inicia el camino hacia una educación de excelencia. Te guiamos paso a paso en el proceso de ingreso para nuevos estudiantes.
-              </p>
-
-              <div className="flex flex-wrap gap-4">
-                <motion.a
-                  href="#proceso"
-                  whileHover={{ scale: 1.05, boxShadow: "0 20px 40px -10px rgba(184, 134, 11, 0.4)" }}
-                  whileTap={{ scale: 0.98 }}
-                  className="bg-gradient-to-br from-gold to-[#966b07] text-vinotinto-dark px-10 py-5 font-display font-black rounded-xl transition-all shadow-2xl flex items-center gap-4 group relative overflow-hidden"
-                >
-                  <span className="relative z-10 uppercase tracking-[0.2em] text-sm">Iniciar Proceso</span>
-                  <ArrowRight size={20} className="relative z-10 group-hover:translate-x-2 transition-transform" />
-                  <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
-                </motion.a>
-                <motion.a
-                  href="/inscripcion"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="bg-white/10 backdrop-blur-md text-white border border-white/20 px-10 py-5 font-display font-black rounded-xl transition-all hover:bg-white/20 flex items-center gap-4 uppercase tracking-[0.2em] text-sm"
-                >
-                  <ClipboardCheck size={20} className="text-gold" /> Inscripción en Línea
-                </motion.a>
-              </div>
-            </motion.div>
-
-            {/* Decorative illustration */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 1.2, delay: 0.4 }}
-              className="hidden lg:flex justify-center items-center relative"
-            >
-              <div className="absolute inset-0 bg-gold/5 blur-[100px] rounded-full scale-150"></div>
-              <div className="relative">
-                <div className="w-72 h-72 bg-white/5 backdrop-blur-sm border border-white/10 rounded-[3rem] flex items-center justify-center rotate-6 shadow-2xl">
-                  <img src={escudoLogo} alt="Escudo" className="w-48 h-48 object-contain drop-shadow-[0_0_40px_rgba(184,134,11,0.3)] -rotate-6" />
-                </div>
-                {/* Floating badges */}
-                <motion.div
-                  animate={{ y: [-5, 5, -5] }}
-                  transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
-                  className="absolute -top-8 -right-8 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl px-5 py-3 flex items-center gap-3 shadow-xl"
-                >
-                  <GraduationCap size={20} className="text-gold" />
-                  <span className="text-white font-bold text-xs">Cupos Disponibles</span>
-                </motion.div>
-                <motion.div
-                  animate={{ y: [5, -5, 5] }}
-                  transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-                  className="absolute -bottom-6 -left-10 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl px-5 py-3 flex items-center gap-3 shadow-xl"
-                >
-                  <Shield size={20} className="text-gold" />
-                  <span className="text-white font-bold text-xs">Educación Premium</span>
-                </motion.div>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
       {/* ===== AVISO IMPORTANTE: CONSTANCIA DE CUPOS ===== */}
-      <section className="relative z-20 -mt-12 mb-12 px-6">
-        <motion.div 
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="max-w-5xl mx-auto bg-white rounded-[2.5rem] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.15)] border border-slate-100 overflow-hidden"
-        >
-          <div className="flex flex-col md:flex-row items-stretch">
-            <div className="md:w-1/3 bg-gradient-to-br from-vinotinto to-vinotinto-dark p-10 flex flex-col items-center justify-center text-center text-white relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gold/10 rounded-full blur-2xl"></div>
-              <Sparkles className="w-16 h-16 text-gold mb-6 animate-pulse" />
-              <h3 className="text-xl font-black uppercase tracking-[0.2em] italic font-display">Paso Vital</h3>
-              <p className="text-white/40 text-[9px] font-bold uppercase tracking-[0.3em] mt-2">Requisito Nro. 1</p>
-            </div>
-            <div className="flex-1 p-10 md:p-12">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-8 h-1 bg-gold rounded-full"></div>
-                <span className="text-gold font-black text-[11px] uppercase tracking-[0.4em]">Aviso de Admisión</span>
-              </div>
-              <h4 className="text-3xl md:text-4xl font-display font-black text-slate-900 tracking-tighter italic mb-4">
-                Constancia de <span className="text-vinotinto">Cupos</span>
-              </h4>
-              <p className="text-slate-600 text-lg font-medium leading-relaxed mb-8">
-                Para iniciar cualquier proceso de inscripción o admisión, el representante debe consignar la <span className="text-vinotinto font-black uppercase italic tracking-tight">Constancia de Cupos</span>. Este documento puede solicitarse de manera <span className="text-gold font-bold">DIGITAL</span> a través de nuestros canales oficiales o retirarse de forma presencial en la dirección del plantel.
-              </p>
-              <div className="flex flex-wrap gap-6 items-center">
-                <div className="flex items-center gap-3 px-6 py-3 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                   <Globe className="w-4 h-4 text-gold" />
-                   Trámite Digital o Presencial
-                </div>
-                <div className="flex items-center gap-3 px-6 py-3 bg-slate-50 border border-slate-100 rounded-2xl text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                   <FileText className="w-4 h-4 text-gold" />
-                   Documento Válido
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.div>
+      <section className="school-wrap admission-notice">
+        <div><p className="school-label">Primer paso</p><h2>Constancia de cupo</h2>
+        <p>Antes de formalizar la inscripción, solicita la constancia de cupo en la dirección del plantel. Consulta los requisitos y comunícate con el colegio si necesitas orientación.</p></div>
+        <a className="school-btn" href="/inscripcion">Inscripción escolar <ArrowRight size={18}/></a>
       </section>
 
       {/* ===== Key Differences Banner ===== */}
@@ -608,6 +476,7 @@ const Admisiones = () => {
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                     className="text-center py-16 space-y-6"
+                    role="status"
                   >
                     <div className="w-20 h-20 bg-gold/20 rounded-full flex items-center justify-center mx-auto">
                       <CheckCircle2 size={40} className="text-gold" />
@@ -616,25 +485,22 @@ const Admisiones = () => {
                     <p className="text-white/50 font-medium max-w-md mx-auto">
                       {notified ? 'Se guardaron sus datos y se envió el aviso a Admisiones.' : 'Sus datos quedaron registrados. No se pudo confirmar el aviso por correo. No vuelva a enviar la solicitud.'}
                     </p>
+                    <button type="button" className="text-white underline" onClick={()=>setIsSubmitted(false)}>Registrar a otro estudiante</button>
                   </motion.div>
                 ) : (
-                  <form onSubmit={handleSubmit} className="space-y-6">
+                  <form onSubmit={handleSubmit} aria-busy={isSubmitting} className="space-y-6">
+                    <fieldset disabled={isSubmitting} className="space-y-6 min-w-0">
                     <h4 className="text-xl font-display font-black text-white uppercase tracking-[0.15em] mb-8">
                       Formulario de Solicitud
                     </h4>
 
-                    {submitError && (
-                      <p className="text-sm text-red-200 bg-red-900/30 border border-red-500/30 rounded-2xl p-4 font-medium">
-                        {submitError}
-                      </p>
-                    )}
-
                     <div className="grid md:grid-cols-2 gap-5">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Nombre del Representante</label>
+                        <label htmlFor="Admisiones-parentName" className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Nombre del Representante</label>
                         <input
                           type="text"
                           name="parentName"
+                          id="Admisiones-parentName" maxLength={320} pattern={'.*\\S.*'}
                           value={formData.parentName}
                           onChange={handleChange}
                           required
@@ -643,10 +509,11 @@ const Admisiones = () => {
                         />
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Teléfono de Contacto</label>
+                        <label htmlFor="Admisiones-phone" className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Teléfono de Contacto</label>
                         <input
                           type="tel"
                           name="phone"
+                          id="Admisiones-phone" maxLength={320} pattern={'(?=.*[0-9])\\+?[0-9 .\\(\\)\\-]+'} title="Indique un teléfono con cifras y, si lo necesita, el prefijo internacional."
                           value={formData.phone}
                           onChange={handleChange}
                           required
@@ -657,10 +524,11 @@ const Admisiones = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Correo Electrónico</label>
+                      <label htmlFor="Admisiones-email" className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Correo Electrónico</label>
                       <input
                         type="email"
                         name="email"
+                        id="Admisiones-email" maxLength={320}
                         value={formData.email}
                         onChange={handleChange}
                         required
@@ -671,10 +539,11 @@ const Admisiones = () => {
 
                     <div className="grid md:grid-cols-2 gap-5">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Nombre del Estudiante</label>
+                        <label htmlFor="Admisiones-studentName" className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Nombre del Estudiante</label>
                         <input
                           type="text"
                           name="studentName"
+                          id="Admisiones-studentName" maxLength={320} pattern={'.*\\S.*'}
                           value={formData.studentName}
                           onChange={handleChange}
                           required
@@ -683,9 +552,10 @@ const Admisiones = () => {
                         />
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Grado a Ingresar</label>
+                        <label htmlFor="Admisiones-grade" className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Grado a Ingresar</label>
                         <select
                           name="grade"
+                          id="Admisiones-grade"
                           value={formData.grade}
                           onChange={handleChange}
                           required
@@ -717,9 +587,10 @@ const Admisiones = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Mensaje Adicional <span className="text-white/20">(Opcional)</span></label>
+                      <label htmlFor="Admisiones-message" className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Mensaje Adicional <span className="text-white/20">(Opcional)</span></label>
                       <textarea
                         name="message"
+                        id="Admisiones-message" maxLength={8000}
                         value={formData.message}
                         onChange={handleChange}
                         rows={4}
@@ -739,9 +610,12 @@ const Admisiones = () => {
                       <ArrowRight size={18} className="relative z-10 group-hover:translate-x-2 transition-transform" />
                       <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
                     </motion.button>
+                    </fieldset>
+                    {submitError && <p role="alert" className="text-sm text-white bg-red-900 rounded-2xl p-4 font-medium">{submitError}</p>}
 
                     <p className="text-white/20 text-[10px] font-bold text-center mt-4 uppercase tracking-wider">
-                      Al enviar acepta nuestros términos y política de privacidad
+                      Al enviar acepta nuestros <a href="/terminos" target="_blank" rel="noreferrer" className="underline">términos</a> y
+                      {' '}<a href="/privacidad" target="_blank" rel="noreferrer" className="underline">política de privacidad</a>
                     </p>
                   </form>
                 )}
@@ -778,7 +652,7 @@ const Admisiones = () => {
                 <Calendar size={18} /> Agendar Cita
               </motion.a>
               <motion.a
-                href="tel:+582617430562"
+                href="tel:+584245833511"
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.98 }}
                 className="bg-slate-100 text-slate-800 px-10 py-5 font-display font-black rounded-xl transition-all hover:bg-slate-200 uppercase tracking-widest text-sm flex items-center gap-3 border border-slate-200"

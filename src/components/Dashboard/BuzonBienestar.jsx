@@ -16,7 +16,7 @@ import {
   Bot
 } from 'lucide-react';
 
-import { geminiService } from '../../lib/geminiService';
+import { submitReport } from '../../lib/schoolRecords.mjs';
 import { supabase } from '../../lib/supabaseClient';
 
 const BuzonBienestar = () => {
@@ -24,7 +24,7 @@ const BuzonBienestar = () => {
     { 
       id: 1, 
       remitente: 'ai', 
-      texto: 'Hola, soy tu Asistente de Apoyo Psicológico. Este es un espacio seguro para ti. ¿Cómo te sientes hoy? Puedes hablar conmigo de forma anónima si lo prefieres.', 
+      texto: 'Escribe al equipo de orientación. Tu mensaje queda vinculado a tu cuenta. Si ocultas tu nombre, el panel no lo mostrará, pero el sistema conserva tu identificador.',
       tiempo: 'Ahora' 
     }
   ]);
@@ -39,61 +39,20 @@ const BuzonBienestar = () => {
     }
   }, [mensajes, estaEscribiendo]);
 
-  // Generación de respuesta Real con Google Gemini (Interactions API)
-  const generarRespuestaIA = async (mensajeUsuario) => {
-    setEstaEscribiendo(true);
-    
-    try {
-      const respuesta = await geminiService.getWellnessResponse(mensajeUsuario, mensajes);
-      setMensajes(prev => [...prev, { id: Date.now(), remitente: 'ai', texto: respuesta, tiempo: 'Hace un momento' }]);
-    } catch (error) {
-      console.error("Error con Gemini:", error);
-      setMensajes(prev => [...prev, { id: Date.now(), remitente: 'ai', texto: "Hola. Parece que tengo problemas técnicos para responderte ahora, pero no te preocupes, el equipo de psicología ya ha recibido tu mensaje y se pondrá en contacto contigo pronto.", tiempo: 'Ahora' }]);
-    } finally {
-      setEstaEscribiendo(false);
-    }
-  };
-
-  const enviarMensaje = async (e) => {
+  const [error,setError]=useState('');
+  const enviarMensaje=async e=>{
     e.preventDefault();
-    if (!nuevoMensaje.trim()) return;
-
-    const textoParaIA = nuevoMensaje;
-    const esAnon = esAnonimo;
-    
-    // 1. Mostrar localmente de inmediato
-    const msg = { id: Date.now(), remitente: 'usuario', texto: nuevoMensaje, tiempo: 'Ahora', anonimo: esAnon };
-    setMensajes(prev => [...prev, msg]);
-    setNuevoMensaje("");
-
-    // 2. GUARDAR EN BASE DE DATOS PARA EL ADMIN
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (user) {
-        const { error: insertError } = await supabase.from('wellness_reports').insert({
-          student_id: user.id,
-          topic: textoParaIA.length > 50 ? textoParaIA.substring(0, 47) + '...' : textoParaIA,
-          message: textoParaIA,
-          is_anonymous: esAnon,
-          priority: 'normal',
-          status: 'pending'
-        });
-        
-        if (insertError) {
-          console.error("❌ ERROR guardando reporte:", insertError.message, insertError.details, insertError.hint);
-          alert("⚠️ No se pudo guardar el reporte: " + insertError.message);
-
-        }
-      } else {
-        console.warn("⚠️ No hay usuario autenticado - el reporte NO se guardó");
-      }
-    } catch (err) {
-      console.error("💥 Error inesperado:", err);
-    }
-
-    // 3. Obtener respuesta de la IA
-    generarRespuestaIA(textoParaIA);
+    const text=nuevoMensaje.trim();
+    if(!text||estaEscribiendo)return;
+    setEstaEscribiendo(true);setError('');
+    try{
+      await submitReport(supabase,text,esAnonimo);
+      const id=Date.now();
+      setMensajes(prev=>[...prev,{id,remitente:'usuario',texto:text,anonimo:esAnonimo,tiempo:'Guardado'},
+        {id:id+1,remitente:'sistema',texto:'El mensaje quedó registrado para revisión. Esto no confirma que alguien lo haya leído.',tiempo:'Ahora'}]);
+      setNuevoMensaje('');
+    }catch{setError('No se pudo confirmar el envío. Conservamos el texto para que puedas revisarlo.')}
+    finally{setEstaEscribiendo(false)}
   };
 
   return (
@@ -115,7 +74,7 @@ const BuzonBienestar = () => {
 
         <div className="relative z-10 flex items-center gap-3 px-6 py-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20">
            <ShieldCheck className="w-5 h-5 text-emerald-300" />
-           <span className="text-[10px] font-black uppercase tracking-widest">Canal 100% Seguro</span>
+           <span className="text-[10px] font-black uppercase tracking-widest">Acceso con tu cuenta</span>
         </div>
       </div>
 
@@ -131,25 +90,25 @@ const BuzonBienestar = () => {
                  <Bot className="w-6 h-6 text-emerald-600" />
               </div>
               <div>
-                 <h4 className="text-sm font-black text-gray-900 tracking-tight">Asistente de Apoyo</h4>
+                 <h4 className="text-sm font-black text-gray-900 tracking-tight">Equipo de orientación</h4>
                  <div className="flex items-center gap-1.5">
                    <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
-                   <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">En línea</span>
+                   <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Buzón escolar</span>
                  </div>
               </div>
             </div>
             
             <button 
-              onClick={() => setEsAnonimo(!esAnonimo)}
+              disabled={estaEscribiendo} aria-pressed={esAnonimo} onClick={() => setEsAnonimo(!esAnonimo)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl border transition-all ${esAnonimo ? 'bg-vinotinto-800 text-white border-vinotinto-900 shadow-lg shadow-vinotinto-200' : 'bg-white text-gray-400 border-gray-100 hover:border-vinotinto-200 hover:text-vinotinto-800'}`}
             >
               <EyeOff className="w-4 h-4" />
-              <span className="text-[9px] font-black uppercase tracking-widest">{esAnonimo ? 'Modo Anónimo: ON' : 'Modo Anónimo: OFF'}</span>
+              <span className="text-[9px] font-black uppercase tracking-widest">{esAnonimo ? 'Nombre oculto' : 'Nombre visible'}</span>
             </button>
           </div>
 
           {/* Area de Mensajes */}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
+          <div aria-live="polite" ref={scrollRef} className="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
             {mensajes.map((m, i) => (
               <Motion.div 
                 key={m.id}
@@ -165,7 +124,7 @@ const BuzonBienestar = () => {
                   {m.remitente === 'usuario' && m.anonimo && (
                     <div className="flex items-center gap-1.5 mb-2 opacity-50">
                       <EyeOff className="w-3 h-3" />
-                      <span className="text-[8px] font-black uppercase tracking-widest">Enviado de forma anónima</span>
+                      <span className="text-[8px] font-black uppercase tracking-widest">Nombre oculto en el panel</span>
                     </div>
                   )}
                   <p className="text-sm font-medium leading-relaxed whitespace-pre-wrap">{m.texto}</p>
@@ -189,16 +148,16 @@ const BuzonBienestar = () => {
 
           {/* Input Bar */}
           <div className="p-8 bg-gray-50/50 border-t border-gray-100">
-            <form onSubmit={enviarMensaje} className="flex gap-4">
+            <p role="alert">{error}</p><form onSubmit={enviarMensaje} className="flex gap-4">
               <input 
                 type="text"
-                value={nuevoMensaje}
+                readOnly={estaEscribiendo} value={nuevoMensaje}
                 onChange={(e) => setNuevoMensaje(e.target.value)}
                 placeholder="Escribe lo que sientes o lo que quieras compartir..."
                 className="flex-1 bg-white border border-gray-100 rounded-[2rem] px-8 py-4 text-sm font-medium outline-none focus:border-emerald-300 focus:shadow-xl focus:shadow-emerald-100 transition-all"
               />
               <button 
-                type="submit"
+                aria-label="Enviar mensaje a orientación" type="submit"
                 disabled={!nuevoMensaje.trim() || estaEscribiendo}
                 className="p-4 bg-emerald-600 text-white rounded-2xl shadow-lg shadow-emerald-200 hover:bg-emerald-700 active:scale-95 transition-all disabled:opacity-30"
               >
@@ -217,10 +176,10 @@ const BuzonBienestar = () => {
              </div>
              <ul className="space-y-4">
                {[
-                 { icon: <ShieldCheck className="w-4 h-4" />, text: "Confidencialidad absoluta." },
+                 { icon: <ShieldCheck className="w-4 h-4" />, text: "El personal autorizado puede revisar tu mensaje." },
                  { icon: <Wind className="w-4 h-4" />, text: "Espacio de calma y desahogo." },
                  { icon: <Smile className="w-4 h-4" />, text: "Sin juicios ni prejuicios." },
-                 { icon: <AlertTriangle className="w-4 h-4" />, text: "Intervención inmediata en casos de riesgo." }
+                 { icon: <AlertTriangle className="w-4 h-4" />, text: "Este buzón no se atiende en tiempo real. Si hay peligro inmediato, busca a un adulto de confianza o a los servicios de emergencia." }
                ].map((r, i) => (
                  <li key={i} className="flex items-start gap-3 text-[11px] font-semibold text-gray-500 leading-relaxed group">
                     <div className="mt-0.5 p-1 bg-emerald-50 text-emerald-600 rounded-lg group-hover:bg-emerald-100 transition-colors">
@@ -241,9 +200,7 @@ const BuzonBienestar = () => {
               <p className="text-xs text-emerald-100/70 font-medium leading-relaxed italic mb-6">
                 "No tienes que poder con todo hoy. Respira y recuerda que pedir ayuda es el mayor acto de valentía."
               </p>
-              <button className="w-full py-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all">
-                Explorar Píldoras de Bienestar
-              </button>
+
             </div>
           </div>
         </div>

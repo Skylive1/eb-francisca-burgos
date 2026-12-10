@@ -99,7 +99,7 @@ const ModalClase = ({
           </Motion.div>
       </div>
     </AnimatePresence>,
-    document.body
+    document.getElementById('aula-overlays') || document.body
   );
 };
 

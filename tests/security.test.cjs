@@ -62,3 +62,17 @@ test('La clave es obligatoria y no se copia a los metadatos',async()=>{
  assert.equal((await h.send({action:'approve',password:'example-123'})).status,200);
  assert.equal(h.change().password,'example-123');assert.ok(!JSON.stringify(h.change().app_metadata).includes('example-123'));
 });
+
+test('Solo dirección y administración gestionan otras cuentas escolares de rango inferior',async()=>{
+ for(const action of ['deleteUser','resetPassword']){
+ for(const [actor,target,id,allowed] of [['admin','student','other',true],['director','profesor','other',true],['student','teacher','other',false],['teacher','student','other',false],['admin','director','other',false],['director','admin','other',false],['admin','student','actor',false]]){
+ let handler,calls=0;
+ const mutate=async uid=>{calls++;assert.equal(uid,id);return {data:{user:{id:uid}}}};
+ const db={auth:{getUser:async()=>({data:{user:{id:'actor'}}}),admin:{deleteUser:mutate,updateUserById:mutate}},
+ from:()=>({select(){return this},eq(_,uid){this.uid=uid;return this},async single(){return {data:{id:this.uid,role:this.uid==='actor'?actor:target}}}})};
+ load('supabase/functions/aula-segura/index.ts',{require:()=>({createClient:()=>db}),Deno:{env:{get:()=>''},serve:fn=>handler=fn}});
+ const result=await handler(new Request('https://example.invalid',{method:'POST',headers:{Authorization:'Bearer test'},body:JSON.stringify({action,userId:id,password:'dummy-value'})}));
+ assert.equal(result.status,allowed?200:403,[action,actor,target,id].join(' '));assert.equal(calls,Number(allowed));
+ }
+ }
+});

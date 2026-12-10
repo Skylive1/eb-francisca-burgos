@@ -1,11 +1,14 @@
 // Ejecuta los mismos controladores que Vercel al desarrollar o previsualizar con Vite.
 const handlers = new Map([
+  ['/api/tutor', require('../api/tutor.js')],
   ['/api/contact', require('../api/contact.js')],
   ['/api/admissions', require('../api/admissions.js')],
   ['/api/news', require('../api/news.js')]
 ]);
 
 function install(server) {
+  const privateEnv=require('vite').loadEnv(server.config.mode,server.config.envDir || server.config.root,'GEMINI_');
+  for(const key of ['GEMINI_API_KEY','GEMINI_MODEL'])if(privateEnv[key])process.env[key]=privateEnv[key];
   for (const key of ['VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY']) {
     if (server.config.env[key]) process.env[key] = server.config.env[key];
   }

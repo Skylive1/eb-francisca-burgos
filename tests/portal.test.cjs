@@ -38,6 +38,21 @@ test('Noticias devuelve la lista o comunica el fallo del origen',async()=>{
   assert.equal((await call('news','GET',null,{news:async()=>{throw Error('DB')}})).code,502);
 });
 
+test('Los formularios rechazan controles, destinatarios múltiples y teléfonos sin cifras antes de enviar',async()=>{
+  let calls=0;
+  const deps={insert:async()=>{calls++},mail:async()=>{calls++}};
+  for(const patch of [{name:'Ana\r\nBcc: otro'},{email:'ana,otra@example.invalid'},{message:'hola\0'}]){
+    assert.equal((await call('contact','POST',{...contact,...patch},deps)).code,400);
+  }
+  for(const patch of [{grade:'1\nBcc: otro'},{phone:'ninguno'},{studentName:'x\0'}]){
+    assert.equal((await call('admissions','POST',{...admission,...patch},deps)).code,400);
+  }
+  assert.equal(calls,0);
+  const valid=await call('admissions','POST',{...admission,phone:'+58 (424) 555-0123',message:'Hola\r\nGracias'},deps,true);
+  assert.equal(valid.code,201);
+  assert.equal(valid.body.delivery.params.message,'Hola\r\nGracias');
+});
+
 test('El navegador recibe la plantilla original y el servidor no duplica el envío',async()=>{
   let mails=0,rows=0;
   const deps={mail:async()=>{mails++},insert:async()=>{rows++}};

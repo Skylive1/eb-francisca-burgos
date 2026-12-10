@@ -1,3 +1,4 @@
+import {readAll} from '../Aula/agenda.mjs';
 import { openPrivate } from '../../lib/supabaseClient';
 import React, { useState, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -35,18 +36,14 @@ const GestorInscripciones = ({ isDarkMode }) => {
     fetchEnrollments();
   }, []);
 
+  const [loadError,setLoadError]=useState(false);
   const fetchEnrollments = async () => {
+    setLoadError(false);
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('enrollments')
-        .select('*')
-        .order('created_at', { ascending: false });
-      
-      if (error) throw error;
-      setEnrollments(data || []);
-    } catch (error) {
-      console.error('Error fetching enrollments:', error);
+      setEnrollments(await readAll(()=>supabase.from('enrollments').select('*').order('created_at',{ascending:false}).order('id')));
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -58,7 +55,7 @@ const GestorInscripciones = ({ isDarkMode }) => {
       const { error } = await supabase
         .from('enrollments')
         .update({ status: newStatus })
-        .eq('id', id);
+        .eq('status',selectedEnrollment.status).eq('id', id).select('id').single();
       
       if (error) throw error;
       
@@ -106,9 +103,9 @@ const GestorInscripciones = ({ isDarkMode }) => {
 
   return (
     <div className="space-y-8 pb-20">
-      {/* HEADER BANNER */}
+      {loadError&&<p role="alert">No se pudieron actualizar las inscripciones. Reintenta la consulta.</p>}
       <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
-        <div>
+        <div className="shared-module-title">
           <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
             Proceso de Admisión
           </span>
@@ -186,7 +183,7 @@ const GestorInscripciones = ({ isDarkMode }) => {
             </button>
           ))}
           <button 
-            onClick={fetchEnrollments}
+            aria-label="Actualizar solicitudes" title="Actualizar solicitudes" onClick={fetchEnrollments}
             className={`p-3 rounded-xl transition-all ${isDarkMode ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-white border border-slate-200 text-slate-500 hover:bg-slate-50'}`}
           >
             <RefreshCw size={16} />
@@ -261,7 +258,7 @@ const GestorInscripciones = ({ isDarkMode }) => {
                 <Phone size={12} className="text-gray-400" />
                 <span className="text-[10px] font-bold text-gray-500">{e.representative_phone || 'Sin tel.'}</span>
               </div>
-              <button className={`p-2 rounded-xl transition-all group-hover:scale-110 ${isDarkMode ? 'bg-white/5 text-slate-400 hover:bg-white/10' : 'bg-slate-100 text-slate-500 hover:bg-vinotinto-50 hover:text-vinotinto-800'}`}>
+              <button aria-label={"Abrir expediente de " + (e.student_name)} title="Abrir expediente de" className={`p-2 rounded-xl transition-all group-hover:scale-110 ${isDarkMode ? 'bg-white/5 text-slate-400 hover:bg-white/10' : 'bg-slate-100 text-slate-500 hover:bg-vinotinto-50 hover:text-vinotinto-800'}`}>
                 <Eye size={16} />
               </button>
             </div>

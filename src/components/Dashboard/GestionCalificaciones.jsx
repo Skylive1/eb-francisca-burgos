@@ -420,7 +420,7 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
       <div className="space-y-8 pb-20 animate-fade-in">
         {/* HEADER BANNER */}
         <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${dk ? 'border-white/5' : 'border-gray-200'}`}>
-          <div>
+          <div className="shared-module-title">
             <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${dk ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
               Evaluación & Boletines
             </span>
@@ -663,7 +663,7 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
 
         {termStatus}
         {mensaje && (
-          <div className={`p-5 rounded-2xl font-black uppercase text-xs tracking-widest text-center shadow-lg animate-bounce ${mensaje.tipo === 'success' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-red-50 text-red-600 border border-red-200'}`}>
+          <div role="status" className={`p-5 rounded-2xl font-black uppercase text-xs tracking-widest text-center shadow-lg ${mensaje.tipo === 'success' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-red-50 text-red-600 border border-red-200'}`}>
             {mensaje.texto}
           </div>
         )}
@@ -947,7 +947,7 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
   if (isTeacher && !claseActiva) {
     return (
       <div className="space-y-8 pb-20">
-        <div className={`p-10 rounded-[3rem] border-2 shadow-2xl transition-all ${dk ? 'bg-slate-900 border-slate-700' : 'bg-white border-vinotinto-800/10 shadow-vinotinto-800/5'}`}>
+        <div className={`teacher-grade-intro p-10 rounded-[3rem] border-2 shadow-2xl transition-all ${dk ? 'bg-slate-900 border-slate-700' : 'bg-white border-vinotinto-800/10 shadow-vinotinto-800/5'}`}>
            <h2 className={`text-4xl font-black uppercase italic tracking-tighter leading-none ${dk ? 'text-white' : 'text-vinotinto-800'}`}>Mis Calificaciones</h2>
            <p className="text-gray-400 font-bold uppercase tracking-[0.2em] mt-3 text-xs">Gestión académica institucional.</p>
         </div>
@@ -969,7 +969,7 @@ const GestionCalificaciones = ({ rol = 'student', isDarkMode = false }) => {
               >
                  <div className="w-16 h-16 bg-vinotinto-800 text-white rounded-3xl flex items-center justify-center mb-8 shadow-lg group-hover:rotate-6 transition-transform"><BookOpen size={28} /></div>
                  <h3 className="text-2xl font-black uppercase italic text-gray-900 leading-tight mb-3 group-hover:text-vinotinto-800 transition-colors">{clase.title}</h3>
-                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-10">Materia Académica</p>
+                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-10">{[clase.grade || clase.grade_level, clase.section].filter(Boolean).join(' · ') || 'Materia académica'}</p>
 
                  <div className="flex justify-between items-center pt-8 border-t-2 border-gray-50">
                     <span className="flex items-center gap-3 text-xs font-black text-vinotinto-800 uppercase tracking-tighter"><Users size={16}/> Ver Estudiantes</span>

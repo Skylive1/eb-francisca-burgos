@@ -1,3 +1,5 @@
+import {readAll} from '../Aula/agenda.mjs';
+import { roles } from './adminData.mjs';
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -10,7 +12,7 @@ import { logAuditEvent } from '../../lib/auditService';
 import SolicitudesAdmin from '../Dashboard/SolicitudesAdmin';
 import { getAvatarInfo, handleAvatarError, isDefaultOrPlaceholderAvatar } from '../../lib/avatarHelper';
 
-const GestionUsuarios = ({ isDarkMode }) => {
+const GestionUsuarios = ({ isDarkMode, openRequests=false }) => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -19,7 +21,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
   const [roleFilter, setRoleFilter] = useState('all');
   const [isEditing, setIsEditing] = useState(false);
   const [editingUserId, setEditingUserId] = useState(null);
-  const [showSolicitudes, setShowSolicitudes] = useState(false);
+  const [showSolicitudes, setShowSolicitudes] = useState(openRequests);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   
   const [newUser, setNewUser] = useState({
@@ -46,18 +48,15 @@ const GestionUsuarios = ({ isDarkMode }) => {
     setPendingRequestsCount(count || 0);
   };
 
+  const [readError,setReadError]=useState(false);
   const fetchUsers = async () => {
+    setReadError(false);
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('full_name')
-        .limit(100);
-      if (error) throw error;
-      setUsers(data || []);
-    } catch (error) { 
-      console.error(error); 
+      const data=await readAll(()=>supabase.from('profiles').select('*').order('full_name').order('id'));
+      setUsers(data);
+    } catch {
+      setReadError(true);
     } finally { 
       setLoading(false); 
     }
@@ -104,6 +103,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
       });
       if (authError) throw authError;
 
+      if (!data.user || data.user.identities?.length===0) throw Error('No se confirmó el alta. Verifica si la cuenta ya existe.');
       if (data.user) {
         // 2. Crear perfil en la tabla 'profiles'
         const { error: profileError } = await supabase.from('profiles').update({
@@ -111,11 +111,11 @@ const GestionUsuarios = ({ isDarkMode }) => {
           role: newUser.role,
           id_card: newUser.cedula, 
           phone: newUser.phone,
-          grade: newUser.role === 'student' ? newUser.grade : null,
-          grade_level: newUser.role === 'student' ? newUser.grade : null,
+          grade: ['student','estudiante'].includes(newUser.role) ? newUser.grade : null,
+          grade_level: ['student','estudiante'].includes(newUser.role) ? newUser.grade : null,
           avatar_url: newUser.avatar_url && !isDefaultOrPlaceholderAvatar(newUser.avatar_url) ? newUser.avatar_url : null
         }).eq('id',data.user.id).eq('email',newUser.email.trim().toLowerCase()).select('id').single();
-        if (profileError) throw profileError;
+        if (profileError) throw Error('Se procesó el alta de acceso, pero no se confirmó el perfil. Revisa el directorio antes de repetir la operación.');
 
         await logAuditEvent({
           action: 'crear_usuario',
@@ -140,20 +140,28 @@ const GestionUsuarios = ({ isDarkMode }) => {
     e.preventDefault();
     setUpdating(true);
     try {
+      let emailChanged=false;
       const original = users.find(u=>u.id===editingUserId);
+      if(!original)throw Error('Actualiza el directorio antes de editar.');
+      if(newUser.password && newUser.password.length<8)throw Error('Usa al menos ocho caracteres para la contraseña.');
       if (original && newUser.email.trim().toLowerCase() !== original.email?.toLowerCase()) {
         if (!window.confirm('¿Confirmas que verificaste el nuevo correo de acceso?')) return;
         await schoolAction({action:'email',userId:editingUserId,email:newUser.email});
+        emailChanged=true;
       }
       const { error: profileError } = await supabase.from('profiles').update({
         full_name: newUser.full_name, 
         id_card: newUser.cedula,
         role: newUser.role, 
         phone: newUser.phone,
-        grade: newUser.role === 'student' ? newUser.grade : null,
-        grade_level: newUser.role === 'student' ? newUser.grade : null
+        grade: ['student','estudiante'].includes(newUser.role) ? newUser.grade : null,
+        grade_level: ['student','estudiante'].includes(newUser.role) ? newUser.grade : null
       }).eq('id', editingUserId).select('id').single();
 
+      if (profileError && emailChanged) {
+        fetchUsers();
+        throw Error('El correo de acceso cambió. No se confirmó el resto del perfil. Revisa el directorio antes de repetir la operación.');
+      }
       if (profileError) throw profileError;
 
       await logAuditEvent({
@@ -173,37 +181,14 @@ const GestionUsuarios = ({ isDarkMode }) => {
           const { error } = await supabase.auth.updateUser({ password: newUser.password });
           authError = error;
         } else {
-          // Para otros usuarios, usamos la Edge Function
-          console.log("Invocando función de cambio de contraseña para:", editingUserId);
-          
           try {
-            const { data, error } = await supabase.functions.invoke('clever-action', {
-              body: { 
-                userId: editingUserId, 
-                newPassword: newUser.password 
-              }
-            });
-            
-            if (error) {
-              // Error de red o de la plataforma Supabase (ej: 404 si no está desplegada)
-              console.error("Error de invocación:", error);
-              authError = new Error(`Error de conexión con la función: ${error.message || 'La función no responde o no existe'}`);
-            } else if (data && data.success === false) {
-              // Error devuelto por la lógica de nuestra función (ej: no es admin, contraseña corta)
-              authError = new Error(data.error || 'Error desconocido en el servidor');
-            } else if (!data || (data && !data.success && !data.message)) {
-              // Caso borde donde no hay ni éxito ni error claro
-              if (data && data.error) authError = new Error(data.error);
-              else authError = new Error('Respuesta inesperada del servidor');
-            }
-          } catch (invokeError) {
-            authError = invokeError;
-          }
+            await schoolAction({action:'resetPassword',userId:editingUserId,password:newUser.password});
+          } catch (error) { authError=error; }
         }
         
         if (authError) {
           console.error("No se pudo actualizar la contraseña:", authError);
-          alert(`⚠️ Perfil guardado, pero la CONTRASEÑA NO se pudo cambiar.\n\nERROR: ${authError.message}\n\nPosibles causas:\n1. La Edge Function no ha sido desplegada.\n2. No tienes permisos de administrador en la tabla 'profiles'.\n3. Falta configurar la Service Role Key en Supabase.`);
+          alert('El perfil se guardó. No se confirmó el cambio de contraseña. Revisa los permisos y la versión de aula-segura.');
         } else {
           alert('✅ Usuario y contraseña actualizados correctamente');
         }
@@ -223,20 +208,15 @@ const GestionUsuarios = ({ isDarkMode }) => {
   };
 
   const handleDeleteUser = async (user) => {
+    if(['admin','director'].includes(user.role))return alert('Las cuentas administrativas requieren revisión desde la gestión de acceso.');
     if (!window.confirm(`¿Estás seguro de eliminar a ${user.full_name}? Esta acción eliminará su perfil y todos sus datos vinculados permanentemente.`)) {
       return;
     }
 
     setUpdating(true);
     try {
-      console.log("Iniciando eliminación para:", user.id);
-      
-      // 1. Intentar usar la Edge Function (Borra Auth + Perfil + Datos por Cascada)
-      const { data, error: invokeError } = await supabase.functions.invoke('clever-action', {
-        body: { userId: user.id, action: 'deleteUser' }
-      });
-
-      if (!invokeError && data?.success) {
+      const data=await schoolAction({action:'deleteUser',userId:user.id});
+      if(data?.success){
         await logAuditEvent({
           action: 'eliminar_usuario',
           entity: 'profiles',
@@ -248,7 +228,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
         return;
       }
 
-      throw new Error('No se confirmó la eliminación de la cuenta. Se conserva el perfil.');
+      throw new Error('No se confirmó la eliminación de la cuenta. Actualiza el directorio para comprobar el estado.');
     } catch (error) {
       console.error("Error al eliminar:", error);
       alert('❌ Error: ' + error.message);
@@ -263,7 +243,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
       ((u.full_name || '').toLowerCase().includes(search) ||
        (u.id_card || '').includes(search) ||
        (u.email || '').toLowerCase().includes(search)) &&
-      (roleFilter === 'all' || u.role === roleFilter)
+      (roleFilter === 'all' || ({estudiante:'student',profesor:'teacher',director:'admin'}[u.role]||u.role) === roleFilter)
     );
   }, [users, searchTerm, roleFilter]);
 
@@ -278,16 +258,9 @@ const GestionUsuarios = ({ isDarkMode }) => {
 
   return (
     <div className="space-y-8">
-      {/* HEADER BANNER & CONTROLS */}
-      <div className={`flex flex-col lg:flex-row justify-between items-start lg:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
-        <div>
-          <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
-            Directorio Académico
-          </span>
-          <h2 className={`text-3xl font-display font-black tracking-tight uppercase italic mt-1 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-            Gestión de Usuarios
-          </h2>
-        </div>
+      {readError&&<p role="alert">No se pudo actualizar el directorio. <button onClick={fetchUsers}>Reintentar</button></p>}
+      <div className="adm-toolbar">
+        <h1 className="adm-module-heading">Usuarios</h1>
 
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
           <select 
@@ -322,7 +295,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
           
           {/* BOTÓN DE AVISOS / SOLICITUDES */}
           <button 
-            onClick={() => setShowSolicitudes(!showSolicitudes)}
+            aria-label="Solicitudes de cambio de perfil" onClick={() => setShowSolicitudes(!showSolicitudes)}
             className={`relative p-2.5 rounded-full border transition-all hover:scale-105 active:scale-95 ${
               showSolicitudes
                 ? 'bg-vinotinto-800 border-vinotinto-600 text-white'
@@ -332,7 +305,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
           >
             <Shield size={18} />
             {pendingRequestsCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center border border-slate-900 animate-bounce">
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center border border-slate-900">
                 {pendingRequestsCount}
               </span>
             )}
@@ -365,7 +338,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
           isDarkMode ? 'bg-[#0d0e12] border-white/10' : 'bg-white border-slate-100'
         }`}>
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="adm-directory w-full text-left border-collapse">
             <thead>
               <tr className={`border-b ${isDarkMode ? 'border-slate-800 bg-slate-900/50' : 'border-slate-100 bg-slate-50/50'}`}>
                 <th className="px-10 py-8 text-[11px] font-black text-slate-500 uppercase tracking-[0.2em]">Identidad / Contacto</th>
@@ -408,17 +381,17 @@ const GestionUsuarios = ({ isDarkMode }) => {
                   </td>
                   <td className="px-10 py-7">
                     <div className="space-y-2">
-                      <span className={`px-5 py-2 rounded-full text-[9px] font-black uppercase tracking-[0.15em] border shadow-sm ${getRoleBadge(user.role)}`}>
-                        {user.role}
+                      <span className={`adm-role px-5 py-2 rounded-full text-[9px] font-black uppercase tracking-[0.15em] border shadow-sm ${getRoleBadge(user.role)}`}>
+                        {roles[user.role] || user.role}
                       </span>
-                      {user.role === 'student' && <p className="text-[10px] text-vinotinto-500 font-black uppercase tracking-widest">{user.grade || 'Grado S/N'}</p>}
+                      {['student','estudiante'].includes(user.role) && <p className="text-[10px] text-vinotinto-500 font-black uppercase tracking-widest">{user.grade || 'Grado S/N'}</p>}
                     </div>
                   </td>
                   <td className="px-10 py-7">
                     <div className="flex items-center gap-3">
-                      <button onClick={() => handleEditClick(user)} className={`p-3 rounded-2xl transition-all ${isDarkMode ? 'bg-slate-800 text-slate-400 hover:bg-blue-600 hover:text-white' : 'bg-slate-100 text-slate-500 hover:bg-blue-600 hover:text-white'}`}><Edit2 size={16} /></button>
+                      <button aria-label={"Editar " + (user.full_name || user.email)} title="Editar" onClick={() => handleEditClick(user)} className={`p-3 rounded-2xl transition-all ${isDarkMode ? 'bg-slate-800 text-slate-400 hover:bg-blue-600 hover:text-white' : 'bg-slate-100 text-slate-500 hover:bg-blue-600 hover:text-white'}`}><Edit2 size={16} /></button>
                       <button 
-                        onClick={() => handleDeleteUser(user)} 
+                        aria-label={"Eliminar " + (user.full_name || user.email)} title="Eliminar" onClick={() => handleDeleteUser(user)}
                         disabled={updating}
                         className={`p-3 rounded-2xl transition-all ${isDarkMode ? 'bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white' : 'bg-red-50 text-red-500 hover:bg-red-500 hover:text-white'} ${updating ? 'opacity-50 cursor-not-allowed' : ''}`}
                       >
@@ -505,6 +478,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
                       <div className="relative">
                         <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
                         <select value={newUser.role} onChange={e => setNewUser({...newUser, role: e.target.value})} className={`w-full border-2 rounded-xl pl-12 pr-6 py-4 text-sm font-bold outline-none appearance-none transition-all focus:border-gold ${isDarkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-transparent text-slate-900'}`}>
+                           {['estudiante','profesor','director'].includes(newUser.role)&&<option value={newUser.role}>{newUser.role}</option>}
                           <option value="student">Estudiante</option>
                           <option value="teacher">Profesor</option>
                           <option value="admin">Administrador</option>
@@ -520,7 +494,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
                       <div className="relative">
                         <Key className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
                         <input 
-                          type="password" 
+                          type="password" minLength={8} autoComplete="new-password"
                           required={!isEditing} 
                           value={newUser.password} 
                           onChange={e => setNewUser({...newUser, password: e.target.value})} 
@@ -531,7 +505,7 @@ const GestionUsuarios = ({ isDarkMode }) => {
                     </div>
 
                     {/* Año Escolar */}
-                    {newUser.role === 'student' && (
+                    {['student','estudiante'].includes(newUser.role) && (
                       <div className="md:col-span-2">
                         <label className={`text-[9px] font-black uppercase tracking-widest ml-2 mb-2 block ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>Año Escolar</label>
                         <div className="relative">

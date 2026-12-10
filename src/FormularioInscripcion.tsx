@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import { 
   User, 
   Users, 
@@ -9,7 +9,6 @@ import {
   ArrowRight, 
   ArrowLeft,
   Upload,
-  Smartphone,
   ShieldCheck,
   Info,
   Calendar,
@@ -29,6 +28,9 @@ const FormularioInscripcion = () => {
   const [descargando, setDescargando] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [error, setError] = useState('');
+  const uploaded = useRef(new WeakMap<File,string>());
+  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Caracas'}).format(new Date());
   const planillaRef = useRef<HTMLDivElement>(null);
 
   const [formData, setFormData] = useState({
@@ -50,19 +52,32 @@ const FormularioInscripcion = () => {
   const [partidaFile, setPartidaFile] = useState<File | null>(null);
   const [pagoFile, setPagoFile] = useState<File | null>(null);
 
+  function chooseFile(input:HTMLInputElement, setFile:(file:File|null)=>void) {
+    const file=input.files?.[0];
+    if (!file) return;
+    if (!file.size || !['application/pdf','image/png','image/jpeg','image/webp'].includes(file.type)) {
+      input.value='';
+      setFile(null);
+      setError('Elija un archivo con contenido en formato PDF, JPG, PNG o WebP.');
+      return;
+    }
+    setError('');
+    setFile(file);
+  }
+
   const updateData = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const nextStep = () => setStep(step + 1);
-  const prevStep = () => setStep(step - 1);
+  const prevStep = () => { setError(''); setStep(step - 1); };
 
   const uploadFile = async (file: File, folder: string) => {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${Math.random()}.${fileExt}`;
-    const filePath = `${folder}/${fileName}`;
+    const existing = uploaded.current.get(file);
+    if (existing?.startsWith(folder+'/')) return existing;
+    const ext = file.type === 'application/pdf' ? 'pdf' : file.type.slice(6);
+    const filePath = `${folder}/${crypto.randomUUID()}.${ext}`;
 
-    const { error: uploadError, data } = await supabase.storage
+    const { error: uploadError } = await supabase.storage
       .from('enrollments')
       .upload(filePath, file);
 
@@ -70,39 +85,52 @@ const FormularioInscripcion = () => {
       throw uploadError;
     }
 
+    uploaded.current.set(file,filePath);
     return filePath;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setError('');
+    if (step >= 3 && (!cupoFile || !partidaFile)) {
+      setStep(3);
+      setError('Adjunte la constancia de cupo y la partida de nacimiento.');
+      return;
+    }
+    if (step < 4) {
+      setStep(step + 1);
+      return;
+    }
+    if (!cupoFile || !partidaFile || !pagoFile || Object.values(formData).some(v=>!v.trim())) {
+      setError('Revise los campos obligatorios y adjunte el comprobante de pago.');
+      return;
+    }
+    setUploadProgress(0);
     setIsSubmitting(true);
     
     try {
       // 1. Cargar Archivos
-      let cupoUrl = '';
-      let partidaUrl = '';
-      let pagoUrl = '';
-
-      if (cupoFile) cupoUrl = await uploadFile(cupoFile, 'cupos');
+      const cupoUrl = await uploadFile(cupoFile, 'cupos');
       setUploadProgress(30);
-      if (partidaFile) partidaUrl = await uploadFile(partidaFile, 'partidas');
+      const partidaUrl = await uploadFile(partidaFile, 'partidas');
       setUploadProgress(60);
-      if (pagoFile) pagoUrl = await uploadFile(pagoFile, 'pagos');
+      const pagoUrl = await uploadFile(pagoFile, 'pagos');
       setUploadProgress(80);
 
       // 2. Guardar en Base de Datos
       const { error } = await supabase
         .from('enrollments')
         .insert([{
-          student_name: formData.estudianteNombre,
-          student_id_card: formData.estudianteCedula,
+          student_name: formData.estudianteNombre.trim(),
+          student_id_card: formData.estudianteCedula.trim(),
           grade_to_enroll: formData.estudianteGrado,
           birth_date: formData.estudianteFechaNac,
-          representative_name: formData.representanteNombre,
-          representative_id_card: formData.representanteCedula,
-          representative_phone: formData.representanteTelefono,
-          representative_email: formData.representanteEmail,
-          payment_reference: formData.pagoReferencia,
+          representative_name: formData.representanteNombre.trim(),
+          representative_id_card: formData.representanteCedula.trim(),
+          representative_phone: formData.representanteTelefono.trim(),
+          representative_email: formData.representanteEmail.trim(),
+          payment_reference: formData.pagoReferencia.trim(),
           cupo_file_url: cupoUrl,
           partida_file_url: partidaUrl,
           pago_file_url: pagoUrl,
@@ -113,9 +141,8 @@ const FormularioInscripcion = () => {
 
       setUploadProgress(100);
       setSubmitted(true);
-    } catch (error: any) {
-      console.error('Error en la inscripción:', error);
-      alert('Hubo un error al procesar su inscripción: ' + error.message);
+    } catch {
+      setError('No se pudo confirmar la inscripción. Sus datos siguen en el formulario. Consulte con el colegio antes de repetir el registro.');
     } finally {
       setIsSubmitting(false);
     }
@@ -123,6 +150,7 @@ const FormularioInscripcion = () => {
 
   const generarPDF = async () => {
     if (!planillaRef.current) return;
+    setError('');
     setDescargando(true);
     try {
       const canvas = await html2canvas(planillaRef.current, {
@@ -132,22 +160,22 @@ const FormularioInscripcion = () => {
       });
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF('p', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfWidth = Math.min(pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight()*canvas.width/canvas.height);
       const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
       
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+      pdf.addImage(imgData, 'PNG', (pdf.internal.pageSize.getWidth()-pdfWidth)/2, 0, pdfWidth, pdfHeight);
       pdf.save(`Planilla_Inscripcion_${formData.estudianteNombre.replace(/ /g, '_')}.pdf`);
-    } catch (error) {
-      console.error('Error generando PDF:', error);
+    } catch {
+      setError('La inscripción sigue registrada. No se pudo descargar la planilla. Intente descargarla de nuevo.');
     } finally {
       setDescargando(false);
     }
   };
 
   const renderStepIndicator = () => (
-    <div className="flex justify-between items-center max-w-xl mx-auto mb-16 px-4">
+    <div aria-label="Progreso de inscripción" role="list" className="school-steps flex justify-between items-center max-w-xl mx-auto mb-16 px-4">
       {[1, 2, 3, 4].map((s) => (
-        <div key={s} className="flex flex-col items-center gap-3 relative z-10">
+        <div key={s} role="listitem" aria-current={step===s ? "step" : undefined} className="flex flex-col items-center gap-3 relative z-10">
           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 shadow-lg ${
             step >= s ? 'bg-vinotinto text-white shadow-vinotinto/30' : 'bg-white text-slate-300 border border-slate-100'
           }`}>
@@ -200,6 +228,7 @@ const FormularioInscripcion = () => {
             </button>
           </div>
 
+          {error && <p role="alert">{error}</p>}
           {/* PLANTILLA OCULTA PARA PDF */}
           <div className="fixed left-[-9999px] top-0">
             <div ref={planillaRef} className="w-[800px] p-16 bg-white text-slate-900 font-sans">
@@ -335,14 +364,13 @@ const FormularioInscripcion = () => {
         {/* Form Container */}
         <div className="bg-white/80 backdrop-blur-2xl border border-white rounded-[3rem] shadow-[0_50px_100px_-20px_rgba(0,0,0,0.08)] overflow-hidden">
           <form onSubmit={handleSubmit} className="p-10 md:p-16">
-            <AnimatePresence mode="wait">
+            <fieldset disabled={isSubmitting} className="min-w-0">
               {/* STEP 1: DATOS DEL ESTUDIANTE */}
               {step === 1 && (
                 <Motion.div 
                   key="step1"
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
                   className="space-y-8"
                 >
                   <div className="flex items-center gap-4 mb-10">
@@ -354,10 +382,11 @@ const FormularioInscripcion = () => {
 
                   <div className="grid md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre Completo</label>
+                      <label htmlFor="FormularioInscripcion-estudianteNombre" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre Completo</label>
                       <input 
                         type="text" 
                         name="estudianteNombre"
+                        id="FormularioInscripcion-estudianteNombre" maxLength={320} pattern={'.*\\S.*'}
                         value={formData.estudianteNombre}
                         onChange={updateData}
                         required
@@ -366,10 +395,11 @@ const FormularioInscripcion = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Cédula de Identidad</label>
+                      <label htmlFor="FormularioInscripcion-estudianteCedula" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Cédula de Identidad</label>
                       <input 
                         type="text" 
                         name="estudianteCedula"
+                        id="FormularioInscripcion-estudianteCedula" maxLength={320} pattern={'.*\\S.*'}
                         value={formData.estudianteCedula}
                         onChange={updateData}
                         required
@@ -378,9 +408,10 @@ const FormularioInscripcion = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Grado a Cursar</label>
+                      <label htmlFor="FormularioInscripcion-estudianteGrado" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Grado a Cursar</label>
                       <select 
                         name="estudianteGrado"
+                        id="FormularioInscripcion-estudianteGrado"
                         value={formData.estudianteGrado}
                         onChange={updateData}
                         required
@@ -395,10 +426,11 @@ const FormularioInscripcion = () => {
                       </select>
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Fecha de Nacimiento</label>
+                      <label htmlFor="FormularioInscripcion-estudianteFechaNac" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Fecha de Nacimiento</label>
                       <input 
                         type="date" 
                         name="estudianteFechaNac"
+                        id="FormularioInscripcion-estudianteFechaNac" max={today}
                         value={formData.estudianteFechaNac}
                         onChange={updateData}
                         required
@@ -409,8 +441,7 @@ const FormularioInscripcion = () => {
 
                   <div className="pt-10 flex justify-end">
                     <button 
-                      type="button"
-                      onClick={nextStep}
+                      type="submit"
                       className="px-12 py-5 bg-vinotinto text-white rounded-2xl font-display font-black uppercase tracking-widest text-xs shadow-xl hover:bg-vinotinto-dark flex items-center gap-3 group"
                     >
                       Siguiente <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
@@ -425,7 +456,6 @@ const FormularioInscripcion = () => {
                   key="step2"
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
                   className="space-y-8"
                 >
                   <div className="flex items-center gap-4 mb-10">
@@ -437,10 +467,11 @@ const FormularioInscripcion = () => {
 
                   <div className="grid md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre Completo</label>
+                      <label htmlFor="FormularioInscripcion-representanteNombre" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre Completo</label>
                       <input 
                         type="text" 
                         name="representanteNombre"
+                        id="FormularioInscripcion-representanteNombre" maxLength={320} pattern={'.*\\S.*'}
                         value={formData.representanteNombre}
                         onChange={updateData}
                         required
@@ -449,10 +480,11 @@ const FormularioInscripcion = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Cédula de Identidad</label>
+                      <label htmlFor="FormularioInscripcion-representanteCedula" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Cédula de Identidad</label>
                       <input 
                         type="text" 
                         name="representanteCedula"
+                        id="FormularioInscripcion-representanteCedula" maxLength={320} pattern={'.*\\S.*'}
                         value={formData.representanteCedula}
                         onChange={updateData}
                         required
@@ -461,10 +493,11 @@ const FormularioInscripcion = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Teléfono</label>
+                      <label htmlFor="FormularioInscripcion-representanteTelefono" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Teléfono</label>
                       <input 
                         type="tel" 
                         name="representanteTelefono"
+                        id="FormularioInscripcion-representanteTelefono" maxLength={320} pattern={'(?=.*[0-9])\\+?[0-9 .\\(\\)\\-]+'} title="Indique un teléfono con cifras y, si lo necesita, el prefijo internacional."
                         value={formData.representanteTelefono}
                         onChange={updateData}
                         required
@@ -473,10 +506,11 @@ const FormularioInscripcion = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Email</label>
+                      <label htmlFor="FormularioInscripcion-representanteEmail" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Email</label>
                       <input 
                         type="email" 
                         name="representanteEmail"
+                        id="FormularioInscripcion-representanteEmail" maxLength={320}
                         value={formData.representanteEmail}
                         onChange={updateData}
                         required
@@ -495,8 +529,7 @@ const FormularioInscripcion = () => {
                       <ArrowLeft size={18} /> Atrás
                     </button>
                     <button 
-                      type="button"
-                      onClick={nextStep}
+                      type="submit"
                       className="px-12 py-5 bg-vinotinto text-white rounded-2xl font-display font-black uppercase tracking-widest text-xs shadow-xl hover:bg-vinotinto-dark flex items-center gap-3 group"
                     >
                       Siguiente <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
@@ -511,7 +544,6 @@ const FormularioInscripcion = () => {
                   key="step3"
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
                   className="space-y-8"
                 >
                   <div className="flex items-center gap-4 mb-10">
@@ -534,7 +566,7 @@ const FormularioInscripcion = () => {
                        <div className="p-6 bg-vinotinto-50 rounded-3xl border border-vinotinto-100 flex gap-4">
                           <ShieldCheck className="w-5 h-5 text-vinotinto shrink-0" />
                           <p className="text-[11px] text-vinotinto-800 font-bold leading-relaxed">
-                            Cargue los documentos fundamentales para iniciar el expediente digital.
+                            Adjunte ambos documentos en formato PDF, JPG, PNG o WebP.
                           </p>
                        </div>
 
@@ -546,13 +578,14 @@ const FormularioInscripcion = () => {
                           <div className="relative">
                             <input 
                               type="file" 
-                              id="cupo" 
-                              className="hidden" 
-                              onChange={(e) => setCupoFile(e.target.files ? e.target.files[0] : null)}
+                              id="cupo" aria-label="Constancia de cupo"
+                              accept="application/pdf,image/jpeg,image/png,image/webp"
+                              className="sr-only peer"
+                              onChange={e=>chooseFile(e.currentTarget,setCupoFile)}
                             />
                             <label 
                               htmlFor="cupo" 
-                              className={`w-full h-32 border-2 border-dashed rounded-[2rem] flex flex-col items-center justify-center cursor-pointer transition-all group ${
+                              className={`peer-focus-visible:ring-2 w-full h-32 border-2 border-dashed rounded-[2rem] flex flex-col items-center justify-center cursor-pointer transition-all group ${
                                 cupoFile ? 'bg-emerald-50 border-emerald-200' : 'border-slate-200 hover:border-vinotinto-300 hover:bg-vinotinto-50'
                               }`}
                             >
@@ -573,13 +606,14 @@ const FormularioInscripcion = () => {
                           <div className="relative">
                             <input 
                               type="file" 
-                              id="partida" 
-                              className="hidden" 
-                              onChange={(e) => setPartidaFile(e.target.files ? e.target.files[0] : null)}
+                              id="partida" aria-label="Partida de nacimiento"
+                              accept="application/pdf,image/jpeg,image/png,image/webp"
+                              className="sr-only peer"
+                              onChange={e=>chooseFile(e.currentTarget,setPartidaFile)}
                             />
                             <label 
                               htmlFor="partida" 
-                              className={`w-full h-32 border-2 border-dashed rounded-[2rem] flex flex-col items-center justify-center cursor-pointer transition-all group ${
+                              className={`peer-focus-visible:ring-2 w-full h-32 border-2 border-dashed rounded-[2rem] flex flex-col items-center justify-center cursor-pointer transition-all group ${
                                 partidaFile ? 'bg-emerald-50 border-emerald-200' : 'border-slate-200 hover:border-vinotinto-300 hover:bg-vinotinto-50'
                               }`}
                             >
@@ -631,8 +665,7 @@ const FormularioInscripcion = () => {
                       <ArrowLeft size={18} /> Atrás
                     </button>
                     <button 
-                      type="button"
-                      onClick={nextStep}
+                      type="submit"
                       disabled={!cupoFile || !partidaFile}
                       className="px-12 py-5 bg-vinotinto text-white rounded-2xl font-display font-black uppercase tracking-widest text-xs shadow-xl hover:bg-vinotinto-dark flex items-center gap-3 group disabled:opacity-30 disabled:grayscale transition-all"
                     >
@@ -648,7 +681,6 @@ const FormularioInscripcion = () => {
                   key="step4"
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
                   className="space-y-8"
                 >
                   <div className="flex items-center gap-4 mb-10">
@@ -658,30 +690,19 @@ const FormularioInscripcion = () => {
                     <h3 className="text-2xl font-display font-black text-slate-800 tracking-tight uppercase">Reporte de Pago</h3>
                   </div>
 
-                  <div className="grid md:grid-cols-2 gap-8">
-                     <div className="bg-vinotinto-900 rounded-3xl p-8 text-white relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl"></div>
-                        <Smartphone className="w-10 h-10 text-gold mb-6" />
-                        <p className="text-[10px] font-black text-white/40 uppercase tracking-widest mb-4">Datos de Pago Móvil</p>
-                        <div className="space-y-3">
-                           <p className="text-sm font-bold">Banco Mercantil (0105)</p>
-                           <p className="text-sm font-bold">0412-5551234</p>
-                           <p className="text-sm font-bold">V-12345678</p>
-                        </div>
-                     </div>
-                     <div className="bg-slate-50 rounded-3xl p-8 flex flex-col justify-center text-center border border-slate-100">
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Arancel Único</p>
-                        <p className="text-5xl font-black text-slate-900 italic tracking-tighter">$120.00</p>
-                        <p className="text-[10px] font-bold text-vinotinto-600 mt-2 uppercase tracking-widest italic">A tasa BCV del día</p>
-                     </div>
-                  </div>
+                  <p className="bg-slate-50 rounded-3xl p-8 text-slate-900">
+                    Antes de pagar, confirme el monto y los datos del destinatario con la
+                    {' '}<a href="/contacto" target="_blank" rel="noreferrer" className="underline">administración del colegio</a>.
+                    Después, indique la referencia y adjunte el comprobante en PDF, JPG, PNG o WebP.
+                  </p>
 
                   <div className="space-y-6 pt-6">
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Referencia del Pago</label>
+                      <label htmlFor="FormularioInscripcion-pagoReferencia" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Referencia del Pago</label>
                       <input 
                         type="text" 
                         name="pagoReferencia"
+                        id="FormularioInscripcion-pagoReferencia" maxLength={320} pattern={'.*\\S.*'}
                         value={formData.pagoReferencia}
                         onChange={updateData}
                         required
@@ -692,13 +713,14 @@ const FormularioInscripcion = () => {
                     <div className="relative">
                         <input 
                           type="file" 
-                          id="comprobante" 
-                          className="hidden" 
-                          onChange={(e) => setPagoFile(e.target.files ? e.target.files[0] : null)}
+                          id="comprobante" aria-label="Comprobante de pago"
+                              accept="application/pdf,image/jpeg,image/png,image/webp"
+                              className="sr-only peer"
+                              onChange={e=>chooseFile(e.currentTarget,setPagoFile)}
                         />
                         <label 
                           htmlFor="comprobante" 
-                          className={`w-full h-32 border-2 border-dashed rounded-3xl flex flex-col items-center justify-center cursor-pointer transition-all group ${
+                          className={`peer-focus-visible:ring-2 w-full h-32 border-2 border-dashed rounded-3xl flex flex-col items-center justify-center cursor-pointer transition-all group ${
                             pagoFile ? 'bg-emerald-50 border-emerald-200' : 'border-slate-200 hover:border-vinotinto-300 hover:bg-slate-50'
                           }`}
                         >
@@ -745,7 +767,8 @@ const FormularioInscripcion = () => {
                   </div>
                 </Motion.div>
               )}
-            </AnimatePresence>
+            </fieldset>
+            {error && <p role="alert" className="mt-4 text-red-800">{error}</p>}
           </form>
         </div>
 

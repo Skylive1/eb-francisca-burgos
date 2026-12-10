@@ -1,22 +1,21 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Award, Search, Plus, Edit2, Trash2, CheckCircle2, AlertTriangle,
   DollarSign, GraduationCap, ShieldCheck, Filter, X, Save, RefreshCw,
   FileText, Check, AlertCircle, TrendingUp, Users, Percent, Sparkles, Heart
 } from 'lucide-react';
-import { supabase } from '../../lib/supabaseClient';
+import {useLocalRecords,LocalNotice} from './useLocalRecords';
+import {visibleScholarships} from './localRecords.mjs';
 
 const GestionBecas = ({ isDarkMode }) => {
   const [activeTab, setActiveTab] = useState('applications'); // 'applications' | 'active_scholarships' | 'baremo'
-  const [scholarships, setScholarships] = useState([]);
-  const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const {scholarships,students,persist,blocked} = useLocalRecords('becas');
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+
 
   // Modals
   const [showApplyModal, setShowApplyModal] = useState(false);
@@ -26,41 +25,15 @@ const GestionBecas = ({ isDarkMode }) => {
     id: '',
     studentId: '',
     studentName: '',
-    gradeLevel: '1er Año',
+    gradeLevel: '',
     type: 'Socioeconómica', // 'Socioeconómica' | 'Mérito Académico' | 'Mérito Deportivo' | 'Excelencia'
     monthlyIncome: '',
-    dependents: '3',
+    dependents: '',
     gpa: '', // Promedio 0-20
     sportsMerit: '',
     discountPercent: '50',
     notes: ''
   });
-
-  useEffect(() => {
-    loadScholarshipData();
-  }, []);
-
-  const loadScholarshipData = async () => {
-    setLoading(true);
-    try {
-      // 1. Cargar lista real de estudiantes desde Supabase
-      const { data: stds } = await supabase
-        .from('profiles')
-        .select('id, full_name, grade_level, id_card')
-        .eq('role', 'student');
-
-      setStudents(stds || []);
-
-      // 2. Cargar solicitudes de becas de localStorage / BD
-      const localScholarships = JSON.parse(localStorage.getItem('colegio_scholarships') || '[]');
-      setScholarships(localScholarships);
-
-    } catch (err) {
-      console.error("Error loading scholarships:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // ═══ ALGORITMO DE BAREMO SOCIOECONÓMICO Y MÉRITO ═══
   const calculateSuggestedDiscount = (income, dependents, gpa, type) => {
@@ -97,27 +70,21 @@ const GestionBecas = ({ isDarkMode }) => {
     const total = scholarships.length;
     const active = scholarships.filter(s => s.status === 'approved');
     const pending = scholarships.filter(s => s.status === 'pending');
-    const totalDiscountedUSD = active.reduce((sum, s) => {
-      // Asumiendo mensualidad promedio de $80
-      const discount = (80 * (parseFloat(s.discountPercent) || 0)) / 100;
-      return sum + discount;
-    }, 0);
-
-    return { total, activeCount: active.length, pendingCount: pending.length, totalDiscountedUSD };
+    const full = active.filter(s=>Number(s.discountPercent)===100).length;
+    return {total,activeCount:active.length,pendingCount:pending.length,full};
   }, [scholarships]);
 
   // Filtrado Memoizado
   const filteredScholarships = useMemo(() => {
     const search = searchTerm.toLowerCase();
-    return scholarships.filter(item => {
+    return visibleScholarships(scholarships,activeTab).filter(item => {
       const name = (item.studentName || '').toLowerCase();
       const code = (item.id || '').toLowerCase();
       const matchesSearch = !search || name.includes(search) || code.includes(search);
       const matchesType = typeFilter === 'all' || item.type === typeFilter;
-      const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
-      return matchesSearch && matchesType && matchesStatus;
+      return matchesSearch && matchesType;
     });
-  }, [scholarships, searchTerm, typeFilter, statusFilter]);
+  }, [scholarships, searchTerm, typeFilter, activeTab]);
 
   // Guardar / Aprobar Postulación
   const handleSaveScholarship = (e) => {
@@ -125,7 +92,7 @@ const GestionBecas = ({ isDarkMode }) => {
 
     const selectedStudent = students.find(s => s.id === form.studentId);
     const studentName = selectedStudent ? selectedStudent.full_name : form.studentName;
-    const gradeLevel = selectedStudent ? (selectedStudent.grade_level || form.gradeLevel) : form.gradeLevel;
+    const gradeLevel = selectedStudent ? (selectedStudent.grade_level || selectedStudent.grade || 'Sin grado registrado') : form.gradeLevel;
 
     const suggested = calculateSuggestedDiscount(form.monthlyIncome, form.dependents, form.gpa, form.type);
 
@@ -141,7 +108,7 @@ const GestionBecas = ({ isDarkMode }) => {
     } else {
       const newScholarship = {
         ...form,
-        id: `BEC-${Date.now().toString().slice(-5)}`,
+        id: `BEC-${crypto.randomUUID()}`,
         studentName,
         gradeLevel,
         suggestedDiscount: suggested,
@@ -152,8 +119,7 @@ const GestionBecas = ({ isDarkMode }) => {
       updated = [newScholarship, ...scholarships];
     }
 
-    setScholarships(updated);
-    localStorage.setItem('colegio_scholarships', JSON.stringify(updated));
+    if (!persist({scholarships:updated})) return;
     setShowApplyModal(false);
     setEditingScholarship(null);
   };
@@ -161,16 +127,14 @@ const GestionBecas = ({ isDarkMode }) => {
   // Cambiar Estatus (Aprobar / Rechazar / Revocar)
   const handleUpdateStatus = (id, newStatus) => {
     const updated = scholarships.map(s => s.id === id ? { ...s, status: newStatus } : s);
-    setScholarships(updated);
-    localStorage.setItem('colegio_scholarships', JSON.stringify(updated));
+    if (!persist({scholarships:updated})) return;
   };
 
   // Eliminar Postulación
   const handleDeleteScholarship = (id) => {
     if (!window.confirm(`¿Estás seguro de eliminar el expediente de beca ${id}?`)) return;
     const updated = scholarships.filter(s => s.id !== id);
-    setScholarships(updated);
-    localStorage.setItem('colegio_scholarships', JSON.stringify(updated));
+    if (!persist({scholarships:updated})) return;
   };
 
   const getStatusBadge = (status) => {
@@ -188,26 +152,21 @@ const GestionBecas = ({ isDarkMode }) => {
     }
   };
 
+  if (blocked) return blocked;
   return (
     <div className={`space-y-8 pb-16 ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>
 
+      <LocalNotice>El baremo es orientativo. Aprobar una beca aquí no modifica los movimientos de Finanzas.</LocalNotice>
       {/* ═══ HEADER MODULO ═══ */}
-      <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
-        <div>
-          <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
-            Bienestar & Exoneraciones Estudiantiles
-          </span>
-          <h2 className={`text-3xl font-display font-black tracking-tight uppercase italic mt-1 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-            Becas & Ayudas Socioeconómicas
-          </h2>
-        </div>
+      <div className="adm-toolbar">
+        <h1 className="adm-module-heading">Becas y ayudas</h1>
 
         <div className="flex items-center gap-3 flex-wrap">
           <button
             onClick={() => {
               setForm({
-                id: '', studentId: '', studentName: '', gradeLevel: '1er Año', type: 'Socioeconómica',
-                monthlyIncome: '', dependents: '3', gpa: '', sportsMerit: '', discountPercent: '50', notes: ''
+                id: '', studentId: '', studentName: '', gradeLevel: '', type: 'Socioeconómica',
+                monthlyIncome: '', dependents: '', gpa: '', sportsMerit: '', discountPercent: '50', notes: ''
               });
               setEditingScholarship(null);
               setShowApplyModal(true);
@@ -256,13 +215,13 @@ const GestionBecas = ({ isDarkMode }) => {
 
         <div className={`p-6 rounded-[2rem] border shadow-xl ${isDarkMode ? 'bg-[#0d0e12] border-white/5' : 'bg-white border-slate-100'}`}>
           <div className="flex items-center justify-between mb-4">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Subsido Mensual Est.</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Becas completas</span>
             <div className="p-3 bg-gold/10 text-gold rounded-2xl">
               <DollarSign size={22} />
             </div>
           </div>
-          <p className="text-3xl font-display font-black tracking-tight text-gold">${stats.totalDiscountedUSD.toFixed(2)}</p>
-          <span className="text-[10px] font-bold text-slate-500 uppercase mt-1 block">Subvención mensual en colegiatura</span>
+          <p className="text-3xl font-display font-black tracking-tight text-gold">{stats.full}</p>
+          <span className="text-[10px] font-bold text-slate-500 uppercase mt-1 block">Becas activas con 100 % de exoneración</span>
         </div>
       </div>
 
@@ -348,7 +307,7 @@ const GestionBecas = ({ isDarkMode }) => {
               ) : (
                 filteredScholarships.map(s => {
                   const perCapita = ((parseFloat(s.monthlyIncome) || 0) / Math.max(1, parseInt(s.dependents) || 1)).toFixed(2);
-                  const isRenovationEligible = (parseFloat(s.gpa) || 0) >= 16;
+
 
                   return (
                     <tr key={s.id} className="hover:bg-gold/5 transition-colors">
@@ -364,9 +323,6 @@ const GestionBecas = ({ isDarkMode }) => {
                       <td className="px-6 py-5">
                         <span className={`font-display font-black text-sm ${parseFloat(s.gpa) >= 17.5 ? 'text-emerald-400' : 'text-slate-300'}`}>
                           {s.gpa} pts
-                        </span>
-                        <span className={`text-[8px] font-black uppercase tracking-wider block ${isRenovationEligible ? 'text-emerald-500' : 'text-amber-500'}`}>
-                          {isRenovationEligible ? 'Apto Renovación' : 'En Riesgo (<16)'}
                         </span>
                       </td>
                       <td className="px-6 py-5 text-xs font-bold text-slate-400">
@@ -505,7 +461,7 @@ const GestionBecas = ({ isDarkMode }) => {
                   <input
                     type="number"
                     required
-                    value={form.monthlyIncome}
+                    min="0" step="0.01" value={form.monthlyIncome}
                     onChange={e => setForm({ ...form, monthlyIncome: e.target.value })}
                     placeholder="Ej. 250"
                     className={`w-full p-3 rounded-xl border outline-none ${isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200'}`}
@@ -516,7 +472,7 @@ const GestionBecas = ({ isDarkMode }) => {
                   <input
                     type="number"
                     required
-                    value={form.dependents}
+                    min="0" value={form.dependents}
                     onChange={e => setForm({ ...form, dependents: e.target.value })}
                     placeholder="Ej. 3"
                     className={`w-full p-3 rounded-xl border outline-none ${isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200'}`}
@@ -525,7 +481,7 @@ const GestionBecas = ({ isDarkMode }) => {
               </div>
 
               {/* BAREMO SUGERIDO EN TIEMPO REAL */}
-              {form.monthlyIncome && form.gpa && (
+              {form.monthlyIncome && form.dependents && form.gpa && (
                 <div className="p-4 bg-vinotinto-800/10 border border-vinotinto-800/20 rounded-2xl flex items-center justify-between">
                   <div>
                     <span className="text-[10px] font-black uppercase text-gold">Cálculo Automático de Baremo</span>

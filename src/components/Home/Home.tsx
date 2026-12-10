@@ -1,203 +1,155 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import { supabase } from '../../lib/supabaseClient';
-import { 
-  LOGO_URL, 
-  HERO_IMAGES, 
-  NEWS_DATA, 
-  NewsItem 
-} from '../../constants';
-
-// Sub-components
-import NewsCard from './NewsCard';
+import {Link} from 'react-router-dom';
+import {ChevronLeft,ChevronRight,ChevronDown,X,ArrowRight,ArrowUpRight,BookOpen,ClipboardList,GraduationCap,Mail,Pause,Play} from 'lucide-react';
+import {supabase} from '../../lib/supabaseClient';
+import {HERO_IMAGES,NewsItem} from '../../constants';
+import patio from '../../imagenes/campus/recreo.jpg';
+import pasillo from '../../imagenes/campus/pasillo.jpg';
 import NewsModal from './NewsModal';
-import StatsSection from './StatsSection';
-import ValoresSection from './ValoresSection';
 import DirectorSection from './DirectorSection';
-import OpportunitySection from './OpportunitySection';
-import WhyChooseUs from './WhyChooseUs';
 
-const Home = ({ isScrolled, showIntro }: { isScrolled: boolean; showIntro: boolean }) => {
-  const [currentSlide, setCurrentSlide] = React.useState(0);
-  const [newsData, setNewsData] = React.useState<NewsItem[]>([]);
-  const [selectedNews, setSelectedNews] = React.useState<NewsItem | null>(null);
+const slides=[
+  {image:patio,title:'Crecemos',accent:'juntos',text:'Educación inicial, primaria y media general en Dabajuro, Falcón',action:'Conoce nuestro colegio',url:'/nosotros'},
+  {image:HERO_IMAGES[2],title:'Aprender en',accent:'cada etapa',text:'Desde los primeros años de escuela hasta la culminación del bachillerato',action:'Nuestra propuesta educativa',url:'/academia'},
+  {image:HERO_IMAGES[0],title:'Tu lugar en',accent:'el colegio',text:'Conoce los pasos para solicitar un cupo y formalizar la inscripción',action:'Explorar admisiones',url:'/admisiones'},
+  {image:HERO_IMAGES[1],title:'Así vivimos',accent:'el colegio',text:'Noticias, encuentros y actividades de la comunidad Francisca Elena Burgos',action:'Ver la actualidad escolar',url:'/#noticias'}
+];
+const shortcuts=[
+  {icon:GraduationCap,title:'Aula virtual',detail:'Acceso al portal',url:'/portal'},
+  {icon:BookOpen,title:'Academia',detail:'Niveles educativos',url:'/academia'},
+  {icon:ClipboardList,title:'Inscripción',detail:'Registro de estudiantes',url:'/inscripcion'},
+  {icon:Mail,title:'Contacto',detail:'Atención a familias',url:'/contacto'}
+];
 
-  React.useEffect(() => {
-    const fetchNews = async () => {
-      try {
-        const [newsRes, eventsRes] = await Promise.all([
-          supabase.from('school_news').select('*').order('created_at', { ascending: false }).limit(3),
-          supabase.from('school_events').select('*').order('event_date', { ascending: false }).limit(3)
-        ]);
-
-        if (newsRes.error) throw newsRes.error;
-        if (eventsRes.error) throw eventsRes.error;
-
-        const combinedData = [
-          ...(newsRes.data || []).map((item: any) => ({ ...item, type: 'news' })),
-          ...(eventsRes.data || []).map((item: any) => ({ ...item, type: 'events' }))
-        ];
-        
-        if (combinedData.length > 0) {
-          const transformedNews: NewsItem[] = combinedData
-            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-            .map((item: any) => ({
-              id: item.id,
-              image: item.image_url,
-              category: item.type === 'news' ? 'Institucional' : 'Evento',
-              date: new Date(item.event_date || item.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }).toUpperCase(),
-              title: item.title,
-              desc: (item.content || item.description)?.substring(0, 100) + '...',
-              fullDesc: item.content || item.description || ''
-            }));
-          setNewsData(transformedNews);
-        } else {
-          setNewsData(NEWS_DATA);
+function Cover(){
+  const [index,setIndex]=React.useState(0);
+  const [playing,setPlaying]=React.useState(()=>typeof window!=='undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [notice,setNotice]=React.useState(()=>{
+    try{return sessionStorage.getItem('school-admissions-dismissed')!=='yes'}
+    catch{return true}
+  });
+  function dismissNotice(){
+    setNotice(false);
+    try{sessionStorage.setItem('school-admissions-dismissed','yes')}catch{/* Private browsing may disable storage. */}
+  }
+  const touch=React.useRef<{x:number;y:number}|null>(null);
+  React.useEffect(()=>{
+    if(!playing)return;
+    const timer=window.setInterval(()=>setIndex(i=>(i+1)%slides.length),9000);
+    return ()=>window.clearInterval(timer);
+  },[playing]);
+  function select(i:number){
+    setPlaying(false);
+    setIndex((i+slides.length)%slides.length);
+  }
+  const slide=slides[index];
+  return <>
+    <section className="school-cover" aria-label="Presentación del colegio" aria-roledescription="carrusel"
+      onFocusCapture={e=>{
+        if(e.target.matches(':focus-visible') && !e.currentTarget.contains(e.relatedTarget as Node)){
+          setPlaying(false);
         }
-      } catch (error) {
-        console.error("Error fetching news:", error);
-        setNewsData(NEWS_DATA);
+      }}
+      onKeyDown={e=>{
+        if(e.key==='ArrowLeft')select(index-1);
+        if(e.key==='ArrowRight')select(index+1);
+      }}
+      onTouchStart={e=>{const t=e.touches[0];touch.current={x:t.clientX,y:t.clientY}}}
+      onTouchEnd={e=>{
+        if(!touch.current)return;
+        const dx=e.changedTouches[0].clientX-touch.current.x;
+        const dy=e.changedTouches[0].clientY-touch.current.y;
+        touch.current=null;
+        if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.5)select(index+(dx<0?1:-1));
+      }}>
+      {slides.map((s,i)=><img key={s.image} className={index===i?'shown':''} src={s.image} alt="" fetchPriority={i===0?'high':'low'}/>)}
+      <div className="cover-content" aria-live={playing?'off':'polite'} aria-atomic="true">
+        <div className="cover-copy">
+          <h1>{slide.title} <span>{slide.accent}</span></h1><p>{slide.text}</p>
+          <Link className="school-btn cover-link" to={slide.url}>{slide.action}</Link>
+        </div>
+      </div>
+      <button className="cover-arrow prev" aria-label="Diapositiva anterior" onClick={()=>select(index-1)}><ChevronLeft/></button>
+      <button className="cover-arrow next" aria-label="Diapositiva siguiente" onClick={()=>select(index+1)}><ChevronRight/></button>
+      <a className="cover-down" href="#accesos" aria-label="Ir a los accesos rápidos"><ChevronDown/></a>
+      <div className="cover-controls" role="group" aria-label="Controles de la presentación">
+        {slides.map((s,i)=><button key={s.url} className="cover-dot" aria-current={index===i?'true':undefined}
+          aria-label={'Mostrar diapositiva '+(i+1)+' de '+slides.length+' · '+s.title+' '+s.accent} onClick={()=>select(i)}/>)}
+        <button className="cover-play" aria-label={playing?'Pausar presentación':'Reanudar presentación'} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button>
+      </div>
+      {notice && <aside className="cover-notice" aria-label="Información para nuevas familias">
+        <Link to="/admisiones#requisitos"><span className="notice-icon"><ClipboardList size={25}/></span>
+          <span><strong>Admisiones escolares</strong><small>Consulta los requisitos</small></span><ArrowRight size={19}/></Link>
+        <button aria-label="Cerrar aviso de admisiones" onClick={dismissNotice}><X size={15} strokeWidth={3}/></button>
+      </aside>}
+    </section>
+    <nav id="accesos" className="school-shortcuts" aria-label="Accesos rápidos"><div className="school-wrap">
+      {shortcuts.map(({icon:Icon,title,detail,url})=><Link key={url} to={url}><Icon size={32} strokeWidth={1.5}/><span><strong>{title}</strong><small>{detail}</small></span><ArrowUpRight size={17}/></Link>)}
+    </div></nav>
+  </>;
+}
+
+export default function Home(){
+  const [news,setNews]=React.useState<NewsItem[]>([]);
+  const [selected,setSelected]=React.useState<NewsItem|null>(null);
+  const [status,setStatus]=React.useState<'loading'|'ready'|'error'>('loading');
+  const [attempt,retry]=React.useReducer(n=>n+1,0);
+  React.useEffect(()=>{
+    let active=true;
+    setStatus('loading');
+    async function load(){
+      const [posts,events]=await Promise.all([
+        supabase.from('school_news').select('id,title,content,image_url,link_url,created_at').order('created_at',{ascending:false}).limit(3),
+        supabase.from('school_events').select('id,title,description,image_url,link_url,event_date,created_at').order('event_date',{ascending:false,nullsFirst:false}).limit(3)
+      ]);
+      const rows=[...(posts.data||[]).map(item=>({...item,category:'Institucional'})),
+        ...(events.data||[]).map(item=>({...item,category:'Evento'}))];
+      const items=rows.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).map(item=>{
+        const body=('content' in item ? item.content : item.description)||'';
+        const date=('event_date' in item && item.event_date)||item.created_at;
+        return {id:item.category+item.id,title:item.title,category:item.category,image:item.image_url||HERO_IMAGES[0],
+          date:date?new Date(date.length===10?date+'T12:00:00Z':date).toLocaleDateString('es-VE',{day:'numeric',month:'short',year:'numeric',timeZone:'America/Caracas'}):'',
+          desc:body.slice(0,140),fullDesc:body,link_url:item.link_url};
+      });
+      if(active){
+        setNews(items);
+        setStatus(posts.error||events.error?'error':'ready');
       }
-    };
-    fetchNews();
-  }, []);
-
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentSlide((prev: number) => (prev + 1) % HERO_IMAGES.length);
-    }, 8000);
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <>
-      <NewsModal news={selectedNews} onClose={() => setSelectedNews(null)} />
-
-      {/* Hero Section */}
-      <section className="relative min-h-screen flex items-start overflow-hidden bg-vinotinto-dark pt-[18vh]">
-        <div className="absolute inset-0 z-0">
-          <AnimatePresence mode="wait">
-            <motion.img
-              key={currentSlide}
-              src={HERO_IMAGES[currentSlide]}
-              initial={{ opacity: 0, scale: 1.1 }}
-              animate={{ opacity: 0.6, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 1.5, ease: "easeInOut" }}
-              className="w-full h-full object-cover mix-blend-overlay"
-              alt="Campus Gallery"
-            />
-          </AnimatePresence>
-          <div className="absolute inset-0 bg-gradient-to-t from-vinotinto-dark via-transparent to-vinotinto-dark/20 opacity-90"></div>
-          <div className="absolute inset-0 bg-gradient-to-r from-vinotinto-dark/80 via-transparent to-transparent"></div>
-          <div className="absolute inset-0 shadow-[inset_0_0_200px_rgba(0,0,0,0.8)]"></div>
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-8 w-full grid lg:grid-cols-2 gap-12 lg:gap-20 items-start">
-            <motion.div
-              initial={showIntro ? { opacity: 0, y: 30 } : false}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, ease: "easeOut", delay: showIntro ? 3.2 : 0 }}
-              className="pt-10"
-            >
-
-            <h2 className="text-5xl lg:text-7xl xl:text-8xl font-display font-black mb-6 leading-[0.95] tracking-tighter text-white drop-shadow-2xl">
-              Forjando <span className="text-gold italic block md:inline">Líderes</span> <br className="hidden md:inline" />
-              <span className="inline-block whitespace-nowrap">en <span className="relative inline-block">
-                Excelencia
-                <motion.span
-                  initial={showIntro ? { width: 0 } : { width: "100%" }}
-                  animate={{ width: "100%" }}
-                  transition={{ delay: showIntro ? 4.2 : 1, duration: 1, ease: "circOut" }}
-                  className="absolute -bottom-2 left-0 h-4 bg-gold/20 -z-10 blur-[1px]"
-                ></motion.span>
-              </span></span>
-            </h2>
-
-            <p className="text-xl text-white/60 mb-8 max-w-xl font-medium leading-relaxed drop-shadow-md">
-              Descubra un entorno educativo innovador donde el compromiso académico y los valores humanos se encuentran para formar el futuro.
-            </p>
-
-            <div className="flex flex-wrap gap-6 mt-4">
-              <Link to="/admisiones">
-                <motion.div
-                  whileHover={{ scale: 1.05, boxShadow: "0 20px 40px -10px rgba(184, 134, 11, 0.4)" }}
-                  whileTap={{ scale: 0.98 }}
-                  className="bg-gradient-to-br from-gold to-[#966b07] text-vinotinto-dark px-10 py-5 font-display font-black rounded-xl transition-all shadow-2xl flex items-center gap-4 group relative overflow-hidden cursor-pointer"
-                >
-                  <span className="relative z-10 uppercase tracking-[0.2em] text-sm whitespace-nowrap">INICIAR PROCESO</span>
-                  <ArrowRight size={20} className="relative z-10 group-hover:translate-x-2 transition-transform" />
-                  <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
-                </motion.div>
-              </Link>
-            </div>
-          </motion.div>
-
-          <div className="hidden lg:flex flex-col gap-12 items-end pt-12">
-            <div className="flex flex-col gap-5">
-              {HERO_IMAGES.map((_, i) => (
-                <button key={i} onClick={() => setCurrentSlide(i)} className={`w-2.5 h-2.5 rounded-full transition-all duration-500 ${i === currentSlide ? "bg-gold scale-125 shadow-[0_0_15px_#b8860b]" : "bg-white/20 hover:bg-white/40"}`} />
-              ))}
-            </div>
-            <motion.div 
-              initial={showIntro ? { opacity: 0, scale: 0.8, rotate: -5 } : false} 
-              animate={{ opacity: 1, scale: 1, rotate: 0 }} 
-              transition={{ duration: 1.2, ease: "easeOut", delay: showIntro ? 3.7 : 0.5 }} 
-              whileHover={{ scale: 1.05 }} 
-              className="relative -mt-24 mr-0"
-            >
-              <div className="absolute inset-0 bg-gold/10 blur-[120px] rounded-full scale-150 animate-pulse"></div>
-              <img src={LOGO_URL} alt="Escudo Institucional Grande" className="w-[380px] h-auto object-contain drop-shadow-[0_0_50px_rgba(184,134,11,0.4)] relative z-10 animate-float" />
-              <p className="text-[10px] font-black text-gold uppercase tracking-[0.5em] text-center mt-12 opacity-40">Fundada en la Excelencia</p>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* News Section */}
-      <section className="py-32 px-8 bg-white relative overflow-hidden">
-        <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_30%_20%,#7a002605,transparent)]"></div>
-        <div className="max-w-7xl mx-auto relative z-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-24 gap-8">
-            <div className="max-w-2xl">
-              <motion.span
-                initial={{ opacity: 0, x: -20 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                className="text-gold font-display font-black uppercase tracking-[0.4em] text-sm mb-4 block"
-              >
-                Crónicas de la Institución
-              </motion.span>
-              <h3 className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-display font-black text-slate-900 leading-none tracking-tight italic whitespace-nowrap flex items-center gap-3">
-                <span>Eventos y</span> <span className="text-vinotinto underline decoration-gold/30 underline-offset-8">Novedades</span>
-              </h3>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-            {newsData.map((news) => (
-              <NewsCard
-                key={news.id}
-                news={news}
-                onClick={() => setSelectedNews(news)}
-              />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <StatsSection />
-      
-      <WhyChooseUs />
-
-      <ValoresSection />
-
-      <DirectorSection />
-
-      <OpportunitySection />
-    </>
-  );
-};
-
-export default Home;
+    }
+    load().catch(()=>{if(active)setStatus('error')});
+    return ()=>{active=false};
+  },[attempt]);
+  return <>
+    <Cover/>
+    <section id="vida" className="school-wrap school-life">
+      <div className="life-photos"><img src={HERO_IMAGES[0]} alt="Patio y fachada del colegio" loading="lazy"/><img src={pasillo} alt="Pasillo del plantel" loading="lazy"/></div>
+      <div><p className="school-label">Vida escolar</p><h2>Una comunidad educativa en Dabajuro</h2>
+      <p>Desde los primeros años hasta la educación media, el colegio reúne a estudiantes, docentes y familias en torno al aprendizaje, el deporte y la convivencia.</p>
+      <Link className="school-more" to="/nosotros">Nuestra historia <ArrowRight size={18}/></Link></div>
+    </section>
+    <section className="school-wrap school-levels">
+      <p className="school-label">Propuesta educativa</p><h2>Etapas de formación</h2>
+      {[
+        ['inicial','Educación inicial','Los primeros aprendizajes a través del juego y la convivencia.'],
+        ['primaria','Educación primaria','De primero a sexto grado, con énfasis en lectura, escritura, ciencias y matemáticas.'],
+        ['media','Media general','De primero a quinto año, con orientación para continuar estudios y elegir una profesión.']
+      ].map(([id,title,description])=><Link key={id} to={'/academia#'+id}><strong>{title}</strong><span>{description}</span><ArrowRight size={21}/></Link>)}
+    </section>
+    <section id="noticias" className="school-news"><div className="school-wrap">
+      <p className="school-label">Actualidad</p><h2>Noticias y eventos</h2>
+      <div role="status">
+        {status==='loading' && 'Consultando publicaciones…'}
+        {status==='ready' && !news.length && 'No hay noticias ni eventos publicados.'}
+        {status==='error' && <>No se pudieron consultar todas las publicaciones. <button className="underline" onClick={retry}>Reintentar</button></>}
+      </div>
+      <div className="news-grid">{news.map(n=><button key={n.id} onClick={()=>setSelected(n)}>
+        <span className="news-photo"><img loading="lazy" src={n.image} alt="" onError={e=>{if(e.currentTarget.getAttribute('src')!==HERO_IMAGES[0])e.currentTarget.src=HERO_IMAGES[0]}}/></span>
+        <small>{n.category} · {n.date}</small><strong>{n.title}</strong><span className="school-more">Leer más <ArrowRight size={17}/></span>
+      </button>)}</div></div>
+    </section>
+    <NewsModal news={selected} onClose={()=>setSelected(null)}/>
+    <div className="school-director"><DirectorSection/></div>
+    <section className="school-invite"><div className="school-wrap"><div><p className="school-label">Para las familias</p><h2>¿Cómo solicitar un cupo?</h2></div>
+      <Link className="school-btn gold" to="/admisiones">Consultar admisiones <ArrowRight size={18}/></Link></div></section>
+  </>;
+}

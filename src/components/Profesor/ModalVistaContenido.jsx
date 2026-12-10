@@ -1,3 +1,4 @@
+import { previewQuiz, quizResult, submitQuiz } from '../../lib/quizzes.mjs';
 import { openPrivate } from '../../lib/supabaseClient';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -26,6 +27,12 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
   const [userAnswers, setUserAnswers] = useState({}); // { questionIdx: answerIdx }
   const [timeLeft, setTimeLeft] = useState(0);
   const [quizResults, setQuizResults] = useState(null);
+
+  const submittingQuiz = React.useRef(false);
+  const [quizError, setQuizError] = useState('');
+  const [checking, setChecking] = useState(isStudentView);
+  const [statusError, setStatusError] = useState(false);
+  const realAttempt = isStudentView && trackStudentView;
 
   // Estados para Entrega de Tareas
   const [studentSubmission, setStudentSubmission] = useState(null);
@@ -94,6 +101,8 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
       
       // Inicializar cuestionario si es el caso
       if (item.type === 'cuestionario') {
+        setQuizError('');
+        setQuizResults(null);
         setQuizStarted(false);
         setQuizFinished(false);
         setTimeLeft((item.data?.duracion || 60) * 60);
@@ -109,48 +118,40 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
   }, [isOpen, item]);
 
   const checkStudentStatus = async () => {
+    setChecking(true);
+    setStatusError(false);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      
-      if (item?.type === 'cuestionario') {
-        const { data, error } = await supabase.from('quiz_attempts').select('*').eq('quiz_id', item.id).eq('student_id', user.id).maybeSingle();
+      const {data:{user}} = await supabase.auth.getUser();
+      if (!user) throw new Error('Sesión no disponible');
+      if (item.type === 'cuestionario' && realAttempt) {
+        const {data,error} = await supabase.from('quiz_attempts').select('*').eq('quiz_id',item.id).eq('student_id',user.id).maybeSingle();
+        if (error) throw error;
         if (data) {
+          setQuizResults(quizResult(data));
           setQuizFinished(true);
-          setQuizResults({ 
-            score: data.score, 
-            correctas: data.correct_answers, 
-            total: item.data?.preguntas?.length || 0, 
-            detalles: data.answers_data 
-          });
         }
-      } else if (item?.itemType === 'tarea') {
-        const { data, error } = await supabase.from('task_submissions').select('*').eq('task_id', item.id).eq('student_id', user.id).maybeSingle();
-        if (data) {
-          setStudentSubmission(data);
-        }
+      } else if (item.itemType === 'tarea' && item.type !== 'cuestionario') {
+        const {data,error} = await supabase.from('task_submissions').select('*').eq('task_id',item.id).eq('student_id',user.id).maybeSingle();
+        if (error) throw error;
+        setStudentSubmission(data);
       }
-    } catch (err) {
-      console.error("Error checking student status:", err);
+    } catch {
+      setStatusError(true);
+    } finally {
+      setChecking(false);
     }
   };
 
-  // Timer Effect
   useEffect(() => {
-    let timer;
-    if (quizStarted && !quizFinished && timeLeft > 0) {
-      timer = setInterval(() => {
-        setTimeLeft(prev => {
-          if (prev <= 1) {
-            handleFinishQuiz();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(timer);
-  }, [quizStarted, quizFinished, timeLeft]);
+    if (!isOpen || !quizStarted || quizFinished || timeLeft <= 0) return;
+    const timer = setTimeout(() => setTimeLeft(prev => Math.max(0,prev-1)),1000);
+    return () => clearTimeout(timer);
+  }, [isOpen,quizStarted,quizFinished,timeLeft]);
+
+  // Enviar con las respuestas del último render. Tras un fallo el reintento es manual.
+  useEffect(() => {
+    if (isOpen && quizStarted && !quizFinished && timeLeft === 0 && !quizError) handleFinishQuiz();
+  }, [isOpen,quizStarted,quizFinished,timeLeft,quizError]);
 
   // Bloquear scroll del body cuando el modal de resultados está abierto
   useEffect(() => {
@@ -176,40 +177,24 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
   };
 
   const handleFinishQuiz = async () => {
-    setQuizFinished(true);
-    const preguntas = item.data?.preguntas || [];
-    let correctas = 0;
-    const detalles = preguntas.map((p, idx) => {
-      const isCorrect = userAnswers[idx] === p.correcta;
-      if (isCorrect) correctas++;
-      return { ...p, userChoice: userAnswers[idx], isCorrect };
-    });
-    
-    const score = Math.round((correctas / preguntas.length) * 100);
-    setQuizResults({ score, correctas, total: preguntas.length, detalles });
-
-    if (isStudentView && trackStudentView) {
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { error: attemptError } = await supabase.from('quiz_attempts').insert({
-            quiz_id: item.id,
-            student_id: user.id,
-            score,
-            correct_answers: correctas,
-            answers_data: detalles
-          });
-          if (attemptError) throw attemptError;
-          await logAuditEvent({
-            action: 'completar_cuestionario',
-            entity: 'quiz_attempts',
-            entityId: item.id,
-            details: `Completó cuestionario "${item.title}" (${score}%)`,
-          });
-        }
-      } catch (error) {
-        alert('El resultado del cuestionario no se guardó. Informa al docente.');
+    if (submittingQuiz.current) return;
+    submittingQuiz.current = true;
+    setIsSubmitting(true);
+    setQuizError('');
+    try {
+      const result = await (realAttempt ? submitQuiz : previewQuiz)(supabase,item,userAnswers);
+      setQuizResults(result);
+      setQuizFinished(true);
+    } catch (error) {
+      if (error.code === '23505' && realAttempt) {
+        await checkStudentStatus();
+        setQuizError('Ya existe un intento. Vuelve a abrir la actividad para consultarlo.');
+      } else {
+        setQuizError(error.code === '23514' ? error.message : 'No se pudo confirmar el resultado. Conservamos tus respuestas mientras esta ventana siga abierta.');
       }
+    } finally {
+      submittingQuiz.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -346,10 +331,10 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
     if (!student.submissionId) return;
     const draft = gradingDrafts[student.submissionId] || {};
     const maxPts = item.points || 20;
-    const parsedScore = draft.score === '' || draft.score === undefined ? null : Math.round(Number(draft.score));
+    const parsedScore = draft.score === '' || draft.score === undefined ? null : Number(draft.score);
 
-    if (parsedScore === null || isNaN(parsedScore) || parsedScore < 0 || parsedScore > maxPts) {
-      alert(`Ingresa una calificación válida entre 0 y ${maxPts}.`);
+    if (parsedScore === null || !Number.isInteger(parsedScore) || parsedScore < 0 || parsedScore > maxPts) {
+      alert(`Ingresa una calificación entera entre 0 y ${maxPts}.`);
       return;
     }
 
@@ -388,6 +373,18 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
   });
 
   if (!isOpen || !item) return null;
+
+  if (isStudentView && item.itemType === 'tarea' && (checking || statusError)) {
+    return createPortal(
+      <div className="fixed inset-0 z-[9999] grid place-items-center bg-slate-950/70">
+        <div className="rounded-xl bg-white p-6 text-slate-900" role="dialog" aria-modal="true">
+          <p role="status">{checking ? 'Consultando la entrega…' : 'No se pudo consultar la entrega.'}</p>
+          {statusError && <button className="adm-primary" onClick={checkStudentStatus}>Reintentar</button>}
+          <button className="adm-secondary" onClick={onClose}>Cerrar</button>
+        </div>
+      </div>, document.body
+    );
+  }
 
   return createPortal(
     <AnimatePresence>
@@ -503,7 +500,7 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                      <AlertTriangle className="text-rose-600 shrink-0" size={24} />
                                      <div>
                                         <p className="text-rose-700 font-black text-xs uppercase tracking-widest">Advertencia Importante</p>
-                                        <p className="text-rose-600/80 text-[10px] font-bold mt-1">Una vez que comiences, no podrás repetir el cuestionario ni volver atrás. Solo tienes una oportunidad.</p>
+                                        <p className="text-rose-600/80 text-[10px] font-bold mt-1">{realAttempt ? 'Puedes revisar tus respuestas antes de enviar. Se admite un intento por estudiante. El contador de esta ventana envía las respuestas al llegar a cero.' : 'Esta vista previa no registra un intento.'}</p>
                                      </div>
                                   </div>
                                </div>
@@ -517,7 +514,9 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                      <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Preguntas</p>
                                      <p className="text-xl font-black text-indigo-600 italic">{item.data?.preguntas?.length || 0}</p>
                                   </div>
-                                  <button 
+                                  {!item.data?.revision && <p role="alert">El cuestionario requiere una actualización del sistema. Consulta al docente.</p>}
+                                  <button
+                                   disabled={!item.data?.revision || !item.data?.preguntas?.length}
                                    onClick={handleStartQuiz}
                                    className="px-12 py-5 bg-indigo-600 text-white text-sm font-black uppercase tracking-[0.2em] rounded-2xl hover:bg-indigo-700 hover:scale-105 active:scale-95 transition-all shadow-xl shadow-indigo-900/20"
                                  >
@@ -563,6 +562,7 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                      <button 
                                        key={rIdx}
                                        type="button"
+                                       disabled={isSubmitting || timeLeft === 0}
                                        onClick={() => setUserAnswers({...userAnswers, [currentQuestionIdx]: rIdx})}
                                        className={`p-6 rounded-2xl border-4 text-left transition-all flex items-center justify-between group ${userAnswers[currentQuestionIdx] === rIdx 
                                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-xl shadow-indigo-900/30' 
@@ -592,7 +592,11 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                      <ChevronLeft size={16} /> Anterior
                                   </button>
 
-                                  {currentQuestionIdx < item.data.preguntas.length - 1 ? (
+                                  {timeLeft === 0 || isSubmitting ? (
+                                    <button className="adm-primary" disabled={isSubmitting} onClick={handleFinishQuiz}>
+                                      {isSubmitting ? 'Enviando…' : 'Reintentar envío'}
+                                    </button>
+                                  ) : currentQuestionIdx < item.data.preguntas.length - 1 ? (
                                     <button 
                                       type="button"
                                       disabled={userAnswers[currentQuestionIdx] === undefined}
@@ -618,6 +622,8 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                </div>
                             </div>
                           )}
+
+                          {!quizFinished && quizError && <p role="alert">{quizError}</p>}
 
                           {/* 3. RESULTADOS FINALES */}
                           {quizFinished && quizResults && (
@@ -661,7 +667,7 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                      ))}
                                   </div>
                                </div>
-                               <p className="text-[10px] font-black text-rose-500 uppercase tracking-widest italic animate-pulse">Este resultado ha sido registrado permanentemente.</p>
+                               <p className="text-[10px] font-black text-rose-500 uppercase tracking-widest italic animate-pulse">{realAttempt ? 'Intento registrado.' : 'Vista previa sin guardar.'}</p>
                                
                             </div>
                           )}
@@ -872,7 +878,7 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                                                    .from('quiz_attempts')
                                                                    .delete()
                                                                    .eq('quiz_id', item.id)
-                                                                   .eq('student_id', student.id);
+                                                                   .eq('student_id', student.id).select('id').single();
 
                                                                  if (error) throw error;
                                                                  fetchStudents(); // Recargar lista
@@ -1045,12 +1051,12 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                        <p className={`text-5xl font-black italic tracking-tighter ${selectedStudentResult.score >= 50 ? 'text-emerald-500' : 'text-rose-500'}`}>{selectedStudentResult.score}%</p>
                     </div>
                     <div className={`p-6 rounded-[2.5rem] text-center border-2 transition-all ${isDarkMode ? 'bg-slate-800/50 border-slate-800 hover:border-indigo-500/50' : 'bg-slate-50 border-slate-100 hover:border-indigo-200 shadow-inner'}`}>
-                       <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Tiempo Total</p>
-                       <p className="text-5xl font-black text-indigo-600 italic tracking-tighter">08:24</p>
+                       <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Aciertos</p>
+                       <p className="text-5xl font-black text-indigo-600 italic tracking-tighter">{selectedStudentResult.submissionData?.correct_answers ?? '—'}</p>
                     </div>
                     <div className={`p-6 rounded-[2.5rem] text-center border-2 transition-all ${isDarkMode ? 'bg-slate-800/50 border-slate-800 hover:border-indigo-500/50' : 'bg-slate-50 border-slate-100 hover:border-indigo-200 shadow-inner'}`}>
                        <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Preguntas</p>
-                       <p className="text-5xl font-black text-amber-500 italic tracking-tighter">{item.data?.preguntas?.length || 0}</p>
+                       <p className="text-5xl font-black text-amber-500 italic tracking-tighter">{selectedStudentResult.submissionData?.answers_data?.length ?? '—'}</p>
                     </div>
                   </div>
                   <div className="space-y-6">
@@ -1062,6 +1068,7 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                       </div>
                     </div>
                     <div className="grid gap-4">
+                      {!selectedStudentResult.submissionData?.graded_on_server && <p>Intento histórico con nota calculada en el navegador.</p>}
                       {selectedStudentResult.submissionData?.answers_data?.map((p, idx) => (
                         <div key={idx} className={`p-6 rounded-[2.5rem] border-2 transition-all ${isDarkMode ? 'bg-slate-800/30 border-slate-800 hover:bg-slate-800/50' : 'bg-white border-slate-100 hover:shadow-xl shadow-slate-200/20'}`}>
                           <div className="flex items-start justify-between gap-6">
@@ -1075,7 +1082,7 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
                                   <span className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest border ${p.isCorrect ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' : 'bg-rose-500/10 border-rose-500/20 text-rose-500'}`}>
                                     {p.isCorrect ? '✓ Correcta: ' : '✗ Marcó: '} {p.respuestas[p.userChoice] || 'Sin respuesta'}
                                   </span>
-                                  {!p.isCorrect && (
+                                  {!p.isCorrect && Number.isInteger(p.correcta) && (
                                     <span className="px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
                                       ✓ Respuesta Correcta: {p.respuestas[p.correcta]}
                                     </span>
@@ -1104,7 +1111,7 @@ const ModalVistaContenido = ({ isOpen, onClose, isDarkMode, item, claseId, profe
         </AnimatePresence>
       </div>
     </AnimatePresence>,
-    document.body
+    document.getElementById('aula-overlays') || document.body
   );
 };
 export default ModalVistaContenido;

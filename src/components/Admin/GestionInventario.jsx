@@ -1,19 +1,16 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Package, Search, Plus, Edit2, Trash2, CheckCircle2, AlertTriangle,
   Wrench, Clock, UserCheck, ArrowRightLeft, DollarSign, Calendar,
   Laptop, ShieldCheck, Filter, X, Save, RefreshCw, FileText, Check, AlertCircle
 } from 'lucide-react';
-import { supabase } from '../../lib/supabaseClient';
+import {useLocalRecords,LocalNotice} from './useLocalRecords';
+import {canLoan,maintenanceCount as countMaintenance} from './localRecords.mjs';
 
 const GestionInventario = ({ isDarkMode }) => {
   const [activeTab, setActiveTab] = useState('catalog'); // 'catalog' | 'loans' | 'maintenance'
-  const [assets, setAssets] = useState([]);
-  const [loans, setLoans] = useState([]);
-  const [maintenances, setMaintenances] = useState([]);
-  const [teachers, setTeachers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const {assets,loans,maintenances,persist,blocked} = useLocalRecords('inventario');
 
   // Filter States
   const [searchTerm, setSearchTerm] = useState('');
@@ -36,46 +33,12 @@ const GestionInventario = ({ isDarkMode }) => {
     assetId: '', type: 'Preventivo', provider: '', scheduledDate: '', cost: '', details: '', status: 'scheduled'
   });
 
-  useEffect(() => {
-    loadInventoryData();
-  }, []);
-
-  const loadInventoryData = async () => {
-    setLoading(true);
-    try {
-      // 1. Cargar perfiles de profesores desde Supabase
-      const { data: profs } = await supabase
-        .from('profiles')
-        .select('id, full_name')
-        .eq('role', 'teacher');
-
-      setTeachers(profs || []);
-
-      // 2. Cargar activos de localStorage o mantener limpio
-      const localAssets = JSON.parse(localStorage.getItem('colegio_inventory_assets') || '[]');
-      setAssets(localAssets);
-
-      // 3. Cargar préstamos
-      const localLoans = JSON.parse(localStorage.getItem('colegio_inventory_loans') || '[]');
-      setLoans(localLoans);
-
-      // 4. Cargar mantenimientos
-      const localMains = JSON.parse(localStorage.getItem('colegio_inventory_mains') || '[]');
-      setMaintenances(localMains);
-
-    } catch (err) {
-      console.error("Error loading inventory:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Métricas Calculadas
   const stats = useMemo(() => {
     const totalAssets = assets.length;
     const totalValue = assets.reduce((sum, a) => sum + (parseFloat(a.value) || 0), 0);
     const activeLoansCount = loans.filter(l => l.status === 'active').length;
-    const maintenanceCount = assets.filter(a => a.status === 'maintenance').length + maintenances.filter(m => m.status === 'in_process').length;
+    const maintenanceCount = countMaintenance(assets,maintenances);
 
     return { totalAssets, totalValue, activeLoansCount, maintenanceCount };
   }, [assets, loans, maintenances]);
@@ -100,7 +63,7 @@ const GestionInventario = ({ isDarkMode }) => {
     if (editingAsset) {
       updated = assets.map(a => a.id === editingAsset.id ? { ...assetForm, value: parseFloat(assetForm.value) || 0 } : a);
     } else {
-      const newId = `INV-2026-${String(assets.length + 1).padStart(3, '0')}`;
+      const newId = `INV-${crypto.randomUUID()}`;
       const newAsset = {
         ...assetForm,
         id: newId,
@@ -109,28 +72,28 @@ const GestionInventario = ({ isDarkMode }) => {
       };
       updated = [newAsset, ...assets];
     }
-    setAssets(updated);
-    localStorage.setItem('colegio_inventory_assets', JSON.stringify(updated));
+    if (!persist({assets:updated})) return;
     setShowAssetModal(false);
     setEditingAsset(null);
   };
 
   // Eliminar Activo
   const handleDeleteAsset = (id) => {
+    if (loans.some(l=>l.assetId===id && l.status==='active')) return alert('Registra la devolución antes de eliminar este equipo.');
     if (!window.confirm(`¿Estás seguro de dar de baja o eliminar el activo ${id}?`)) return;
     const updated = assets.filter(a => a.id !== id);
-    setAssets(updated);
-    localStorage.setItem('colegio_inventory_assets', JSON.stringify(updated));
+    if (!persist({assets:updated})) return;
   };
 
   // Emitir Préstamo a Docente
   const handleCreateLoan = (e) => {
     e.preventDefault();
     const asset = assets.find(a => a.id === loanForm.assetId);
-    if (!asset) return;
+    if (!canLoan(asset,loans)) return alert('Este equipo no está disponible.');
+    if (loanForm.dueDate < loanForm.loanDate) return alert('Revisa la fecha de devolución.');
 
     const newLoan = {
-      id: `LOAN-${Date.now().toString().slice(-4)}`,
+      id: `LOAN-${crypto.randomUUID()}`,
       assetId: asset.id,
       assetName: asset.name,
       teacherName: loanForm.teacherName,
@@ -141,8 +104,7 @@ const GestionInventario = ({ isDarkMode }) => {
     };
 
     const updatedLoans = [newLoan, ...loans];
-    setLoans(updatedLoans);
-    localStorage.setItem('colegio_inventory_loans', JSON.stringify(updatedLoans));
+    if (!persist({loans:updatedLoans})) return;
     setShowLoanModal(false);
     setLoanForm({ assetId: '', teacherName: '', loanDate: new Date().toISOString().split('T')[0], dueDate: '', notes: '' });
   };
@@ -150,8 +112,7 @@ const GestionInventario = ({ isDarkMode }) => {
   // Devolver Préstamo
   const handleReturnLoan = (loanId) => {
     const updated = loans.map(l => l.id === loanId ? { ...l, status: 'returned' } : l);
-    setLoans(updated);
-    localStorage.setItem('colegio_inventory_loans', JSON.stringify(updated));
+    persist({loans:updated});
   };
 
   // Programar Mantenimiento
@@ -160,7 +121,7 @@ const GestionInventario = ({ isDarkMode }) => {
     const asset = assets.find(a => a.id === mainForm.assetId);
 
     const newMain = {
-      id: `MAIN-${Date.now().toString().slice(-4)}`,
+      id: `MAIN-${crypto.randomUUID()}`,
       assetId: mainForm.assetId,
       assetName: asset ? asset.name : 'Equipo Institucional',
       type: mainForm.type,
@@ -172,16 +133,10 @@ const GestionInventario = ({ isDarkMode }) => {
     };
 
     const updatedMains = [newMain, ...maintenances];
-    setMaintenances(updatedMains);
-    localStorage.setItem('colegio_inventory_mains', JSON.stringify(updatedMains));
-
-    // Si está en proceso, actualizar estado del activo a 'maintenance'
-    if (mainForm.status === 'in_process') {
-      const updatedAssets = assets.map(a => a.id === mainForm.assetId ? { ...a, status: 'maintenance' } : a);
-      setAssets(updatedAssets);
-      localStorage.setItem('colegio_inventory_assets', JSON.stringify(updatedAssets));
-    }
-
+    const updatedAssets = mainForm.status==='in_process'
+      ? assets.map(a=>a.id===mainForm.assetId ? {...a,status:'maintenance'} : a)
+      : assets;
+    if (!persist({maintenances:updatedMains,assets:updatedAssets})) return;
     setShowMainModal(false);
   };
 
@@ -200,19 +155,14 @@ const GestionInventario = ({ isDarkMode }) => {
     }
   };
 
+  if (blocked) return blocked;
   return (
     <div className={`space-y-8 pb-16 ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>
 
+      <LocalNotice />
       {/* ═══ HEADER MODULO ═══ */}
-      <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
-        <div>
-          <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
-            Control Operativo Institucional
-          </span>
-          <h2 className={`text-3xl font-display font-black tracking-tight uppercase italic mt-1 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-            Inventario & Activos
-          </h2>
-        </div>
+      <div className="adm-toolbar">
+        <h1 className="adm-module-heading">Inventario y activos</h1>
 
         <div className="flex items-center gap-3 flex-wrap">
           <button
@@ -277,7 +227,7 @@ const GestionInventario = ({ isDarkMode }) => {
 
       {/* ═══ TABS DE NAVEGACION ═══ */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className={`flex p-1.5 rounded-2xl border ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200'}`}>
+        <div className={`adm-tabs flex p-1.5 rounded-2xl border ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200'}`}>
           <button
             onClick={() => setActiveTab('catalog')}
             className={`px-6 py-2.5 rounded-xl font-black uppercase tracking-wider text-xs transition-all ${
@@ -626,7 +576,7 @@ const GestionInventario = ({ isDarkMode }) => {
                     type="number"
                     step="0.01"
                     required
-                    value={assetForm.value}
+                    min="0" value={assetForm.value}
                     onChange={e => setAssetForm({ ...assetForm, value: e.target.value })}
                     placeholder="450.00"
                     className={`w-full p-3 rounded-xl border outline-none ${isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200'}`}
@@ -686,7 +636,7 @@ const GestionInventario = ({ isDarkMode }) => {
                   className={`w-full p-3 rounded-xl border outline-none ${isDarkMode ? 'bg-[#181920] border-white/10 text-white' : 'bg-slate-50 border-slate-200'}`}
                 >
                   <option value="">-- Seleccionar Equipo --</option>
-                  {assets.filter(a => a.status !== 'retired').map(a => (
+                  {assets.filter(a=>canLoan(a,loans)).map(a => (
                     <option key={a.id} value={a.id}>{a.name} ({a.id}) - {a.location}</option>
                   ))}
                 </select>
@@ -720,7 +670,7 @@ const GestionInventario = ({ isDarkMode }) => {
                   <input
                     type="date"
                     required
-                    value={loanForm.dueDate}
+                    min={loanForm.loanDate} value={loanForm.dueDate}
                     onChange={e => setLoanForm({ ...loanForm, dueDate: e.target.value })}
                     className={`w-full p-3 rounded-xl border outline-none ${isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200'}`}
                   />
@@ -825,7 +775,7 @@ const GestionInventario = ({ isDarkMode }) => {
                     type="number"
                     step="0.01"
                     required
-                    value={mainForm.cost}
+                    min="0" value={mainForm.cost}
                     onChange={e => setMainForm({ ...mainForm, cost: e.target.value })}
                     placeholder="50.00"
                     className={`w-full p-3 rounded-xl border outline-none ${isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200'}`}

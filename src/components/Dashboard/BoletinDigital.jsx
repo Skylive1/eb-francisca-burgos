@@ -68,7 +68,7 @@ const BoletinDigital = () => {
       animate={{ opacity: 1, y: 0 }}
       className="max-w-5xl mx-auto space-y-8 pb-20 animate-fade-in"
     >
-      <div className="flex justify-between items-center bg-white p-6 rounded-[2.5rem] shadow-xl border border-gray-100">
+      <div className="report-tools flex flex-wrap gap-4 justify-between items-center bg-white p-6 rounded-[2.5rem] shadow-xl border border-gray-100">
         <div>
           <h2 className="text-2xl font-black text-vinotinto-800 uppercase italic leading-none">Mi Boletín</h2>
           <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-2">Consulta y descarga tu expediente escolar</p>
@@ -90,7 +90,7 @@ const BoletinDigital = () => {
             Cargando expediente...
           </div>
         ) : (
-          <div ref={boletinRef} className="bg-white">
+          <div ref={boletinRef} className="report-paper bg-white">
             <BoletinVistaOficial student={perfil} grades={rawGrades} />
           </div>
         )}

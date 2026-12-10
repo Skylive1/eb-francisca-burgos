@@ -1,3 +1,4 @@
+import {financeDate,readTransactions,saveTransaction,validAmount,totals,escapeHtml,statusLabel} from '../Shared/finance.mjs';
 import React, { useState } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -27,235 +28,92 @@ const FinanzasEstudiante = () => {
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState([]);
   const [referencia, setReferencia] = useState('');
-  const [montoPagar, setMontoPagar] = useState('50.00');
-  const [mesPagar, setMesPagar] = useState('Noviembre');
-  
-  // Tasa BCV State
-  const [tasaBCV, setTasaBCV] = useState(40.00); // Fallback por defecto
-  const [loadingTasa, setLoadingTasa] = useState(true);
-  const [fechaTasa, setFechaTasa] = useState("");
+  const [montoPagar,setMontoPagar] = useState('');
+  const [concept,setConcept] = useState('');
+  const [account,setAccount] = useState(null);
+  const [failed,setFailed] = useState(false);
+  const [rate,setRate] = useState(null);
+  const sending = uploadProgress > 0 && uploadProgress < 100;
+  const validReport = validAmount(montoPagar) && concept.trim() && referencia.trim();
+  const request = React.useRef(0);
 
-  const handleFileChange = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
-    }
-  };
-
-  const handleMesChange = (e) => {
-    const mes = e.target.value;
-    setMesPagar(mes);
-    if (mes === 'Inscripción') {
-      setMontoPagar('150.00');
-    } else if (mes === 'Diciembre' || mes === 'Julio') {
-      setMontoPagar('45.00');
-    } else if (mes) {
-      setMontoPagar('50.00');
-    } else {
-      setMontoPagar('0.00');
-    }
-  };
-
-  // Fetch Data from Supabase
-  React.useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        // 1. Tasa BCV
-        const resTasa = await fetch('https://ve.dolarapi.com/v1/dolares');
-        const dataTasa = await resTasa.json();
-        const oficial = dataTasa.find(d => d.fuente === 'oficial');
-        if (oficial) {
-          setTasaBCV(oficial.promedio);
-          setFechaTasa(new Date(oficial.fechaActualizacion).toLocaleDateString('es-VE'));
-        }
-
-        // 2. Transacciones Reales con Fallback Local y Semilla Automática
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          let dbTrans = [];
-          try {
-            const { data, error } = await supabase
-              .from('transactions')
-              .select('*')
-              .eq('student_id', user.id)
-              .order('created_at', { ascending: false });
-            if (!error) {
-              dbTrans = data || [];
-            }
-          } catch (dbErr) {
-            console.warn("Could not fetch remote transactions:", dbErr);
-          }
-
-          const localKey = `local_transactions_${user.id}`;
-          const localTrans = JSON.parse(localStorage.getItem(localKey) || '[]');
-
-          let mergedTrans = [...dbTrans];
-          localTrans.forEach(lt => {
-            const isDuplicate = mergedTrans.some(t =>
-              t.id === lt.id ||
-              (t.concept === lt.concept && t.student_id === lt.student_id)
-            );
-            if (!isDuplicate) {
-              mergedTrans.push(lt);
-            }
-          });
-
-          // Si no hay ninguna transacción en lo absoluto, creamos una semilla realista
-          if (mergedTrans.length === 0) {
-            const seedTrans = [
-              {
-                id: 'tx-seed-1',
-                student_id: user.id,
-                amount: 150.00,
-                concept: 'Inscripción Año Escolar 2026-2027',
-                status: 'paid',
-                due_date: '2026-08-15',
-                created_at: '2026-08-15T12:00:00.000Z'
-              },
-              {
-                id: 'tx-seed-2',
-                student_id: user.id,
-                amount: 50.00,
-                concept: 'Mensualidad Septiembre 2026',
-                status: 'paid',
-                due_date: '2026-09-01',
-                created_at: '2026-09-01T12:00:00.000Z'
-              },
-              {
-                id: 'tx-seed-3',
-                student_id: user.id,
-                amount: 50.00,
-                concept: 'Mensualidad Octubre 2026',
-                status: 'paid',
-                due_date: '2026-10-01',
-                created_at: '2026-10-01T12:00:00.000Z'
-              },
-              {
-                id: 'tx-seed-4',
-                student_id: user.id,
-                amount: 50.00,
-                concept: 'Mensualidad Noviembre 2026',
-                status: 'pending',
-                due_date: '2026-11-01',
-                created_at: '2026-11-01T12:00:00.000Z'
-              }
-            ];
-            localStorage.setItem(localKey, JSON.stringify(seedTrans));
-            mergedTrans = seedTrans;
-          }
-
-          mergedTrans.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-          setTransactions(mergedTrans);
-        }
-      } catch (error) {
-        console.error("Error fetching data:", error);
-      } finally {
-        setLoading(false);
-        setLoadingTasa(false);
-      }
-    };
-    fetchData();
-  }, []);
-
-  const formatBs = (monto) => {
-    return new Intl.NumberFormat('es-VE', { style: 'currency', currency: 'VES' }).format(monto * tasaBCV);
-  };
-
-  const esSolvente = transactions.length > 0 && transactions.filter(m => m.status === 'pending' || m.status === 'overdue' || m.status === 'in_review').length === 0;
-
-  const uploadFile = async (file) => {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${Math.random()}.${fileExt}`;
-    const filePath = `payments/${fileName}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from('enrollments')
-      .upload(filePath, file);
-
-    if (uploadError) throw uploadError;
-
-    return filePath;
-  };
-
-  const handleEnviarPago = async (e) => {
-    e.preventDefault();
-    setUploadProgress(10);
-    
+  const load = async () => {
+    const version = ++request.current;
+    setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      const {data,error} = await supabase.auth.getUser();
+      if (error || !data?.user?.id) throw new Error('Sesión no disponible');
+      const rows = await readTransactions(supabase,data.user.id);
+      if (version !== request.current) return;
+      setAccount(data.user);
+      setTransactions(rows);
+      setFailed(false);
+    } catch {
+      if (version !== request.current) return;
+      setAccount(null);
+      setTransactions([]);
+      setFailed(true);
+    } finally {
+      if (version === request.current) setLoading(false);
+    }
+  };
+  React.useEffect(()=>{
+    load();
+    return ()=>{ request.current++; };
+  },[]);
 
-      const fileUrl = selectedFile ? await uploadFile(selectedFile) : '';
+  // La conversión es orientativa. Su disponibilidad no condiciona el historial.
+  React.useEffect(()=>{
+    const controller = new AbortController();
+    fetch('https://ve.dolarapi.com/v1/dolares',{signal:controller.signal,referrerPolicy:'no-referrer'})
+      .then(response=>response.ok ? response.json() : [])
+      .then(rows=>{
+        const source = rows.find(row=>row.fuente==='oficial');
+        const value = Number(source?.promedio);
+        if (Number.isFinite(value) && value>0 && Number.isFinite(Date.parse(source?.fechaActualizacion)))
+          setRate({value,date:new Date(source.fechaActualizacion).toLocaleDateString('es-VE',{timeZone:'America/Caracas'})});
+      }).catch(()=>setRate(null));
+    return ()=>controller.abort();
+  },[]);
+  const formatBs = monto => rate ? new Intl.NumberFormat('es-VE',{style:'currency',currency:'VES'}).format(monto*rate.value) : 'Conversión no disponible';
+  const esSolvente = transactions.length>0 && transactions.every(t=>t.status==='paid');
+  const condition = esSolvente ? 'Todos los movimientos pagados' : 'Movimientos por verificar';
+
+  const handleFileChange = e => {
+    const file = e.target.files?.[0];
+    if (!file || !['image/png','image/jpeg'].includes(file.type) || !file.size || file.size>5*1024*1024) {
+      e.target.value='';
+      setSelectedFile(null);
+      if (file) alert('Selecciona una imagen JPG o PNG de hasta 5 MB.');
+      return;
+    }
+    setSelectedFile(file);
+  };
+
+  const handleEnviarPago = async () => {
+    if (sending || !validReport || !selectedFile || !account) return;
+    setUploadProgress(10);
+    try {
+      const {data,error} = await supabase.auth.getUser();
+      if (error || data?.user?.id!==account.id) throw new Error('La cuenta cambió');
+      const path = 'payments/'+account.id+'/'+crypto.randomUUID()+(selectedFile.type==='image/png'?'.png':'.jpg');
+      const upload = await supabase.storage.from('enrollments').upload(path,selectedFile);
+      if (upload.error || !upload.data?.path) throw new Error('Carga no confirmada');
       setUploadProgress(70);
-
-      const conceptStr = `Pago Mensualidad: ${mesPagar || 'Mes Actual'} ${referencia ? `(Ref: ${referencia})` : ''}`;
-      const amountVal = parseFloat(montoPagar);
-      const dueDateVal = new Date().toISOString().split('T')[0];
-
-
-      const txObj = {
-        student_id: user.id,
-        amount: amountVal,
-        concept: conceptStr,
-        status: 'in_review',
-        due_date: dueDateVal,
-        payment_reference: referencia,
-        file_url: fileUrl
-      };
-
-      const {error:insertError}=await supabase.from('transactions').insert([txObj]);
-      if(insertError) throw insertError;
-      const localKey = `local_transactions_${user.id}`;
-      const localTrans = JSON.parse(localStorage.getItem(localKey) || '[]');
-
-      // Si el estudiante pagó un mes de la semilla (como Noviembre 2026),
-      // cambiamos el estado de esa transacción de semilla a 'in_review'
-      const targetMonth = (mesPagar || '').toLowerCase();
-
-      if (targetMonth) {
-        localTrans.forEach(t => {
-          if (t.concept.toLowerCase().includes(targetMonth) && t.status === 'pending') {
-            t.status = 'in_review';
-            t.payment_reference = referencia;
-            t.file_url = fileUrl;
-            t.created_at = new Date().toISOString();
-          }
-        });
-      }
-
-      localStorage.setItem(localKey, JSON.stringify(localTrans));
+      await saveTransaction(supabase.from('transactions').insert({
+        student_id:account.id, amount:Number(montoPagar), concept:'Pago · '+concept.trim(),
+        status:'in_review', payment_reference:referencia.trim(), file_url:upload.data.path
+      }));
       setUploadProgress(100);
       setPaymentStep(3);
-      
-      // Recargar lista combinada
-      let dbTrans = [];
-      try {
-        const { data } = await supabase
-          .from('transactions')
-          .select('*')
-          .eq('student_id', user.id)
-          .order('created_at', { ascending: false });
-        dbTrans = data || [];
-      } catch (err) {}
-
-      // Deduplicación inteligente: comparar por concepto + student_id para evitar dobles
-      let merged = [...dbTrans];
-      const updatedLocal = JSON.parse(localStorage.getItem(localKey) || '[]');
-      updatedLocal.forEach(lt => {
-        const isDuplicate = merged.some(t =>
-          t.id === lt.id ||
-          (t.concept === lt.concept && t.student_id === lt.student_id)
-        );
-        if (!isDuplicate) {
-          merged.push(lt);
-        }
-      });
-      merged.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      setTransactions(merged);
-
-    } catch (error) {
-      console.error('Error enviando pago:', error);
-      alert('Error al procesar el pago: ' + error.message);
+      setSelectedFile(null);
+      setReferencia('');
+      setMontoPagar('');
+      setConcept('');
+      await load();
+    } catch {
+      setUploadProgress(0);
+      alert('No se pudo confirmar el reporte. Comprueba el historial antes de volver a enviarlo.');
     }
   };
 
@@ -285,44 +143,39 @@ const FinanzasEstudiante = () => {
                 <span className="text-[10px] font-black uppercase tracking-widest bg-white/10 px-4 py-1 rounded-full border border-white/20 w-fit">
                   Estado de Cuenta
                 </span>
-                {!loadingTasa && (
-                  <span className="text-[9px] font-bold text-white/50 mt-2 ml-1">
-                    Tasa BCV: <span className="text-gold">Bs. {tasaBCV.toFixed(2)}</span> ({fechaTasa})
-                  </span>
-                )}
+                <span className="text-xs mt-2">
+                  {rate ? 'Referencia DolarAPI · Bs. '+rate.value.toFixed(2)+' · '+rate.date : 'Conversión a bolívares no disponible'}
+                </span>
               </div>
             </div>
             <h2 className="text-4xl lg:text-5xl font-black italic tracking-tighter leading-none mb-4">
-              {esSolvente ? 'ESTÁS AL DÍA' : 'PAGOS PENDIENTES'}
+              {loading ? 'Consultando…' : failed ? 'Historial no disponible' : transactions.length ? condition : 'Sin movimientos'}
             </h2>
-            <p className="text-white/70 text-sm font-medium max-w-md">
-              {esSolvente 
-                ? '¡Felicidades! Te encuentras solvente con la institución. Gracias por tu responsabilidad.' 
-                : 'Tienes mensualidades pendientes por reportar. Recuerda que la solvencia es necesaria para tus evaluaciones.'}
+            <p className="text-white/80 text-sm font-medium max-w-md">
+              El historial incluye los movimientos registrados en el sistema. Si un cargo y un reporte corresponden al mismo pago, consulta a administración para conciliarlos.
             </p>
+            <button className="mt-3 underline" disabled={loading || sending} onClick={load}>Actualizar historial</button>
           </div>
 
           <div className="flex gap-4">
               <button 
-                onClick={() => { setShowPaymentForm(true); setPaymentStep(1); }}
+                disabled={loading || failed} onClick={() => { setShowPaymentForm(true); setPaymentStep(1); setUploadProgress(0); }}
                 className={`px-8 py-5 rounded-[2rem] text-xs font-black uppercase tracking-widest shadow-xl hover:scale-105 active:scale-95 transition-all ${
                   esSolvente
                     ? 'bg-white/20 backdrop-blur-md text-white border border-white/30 hover:bg-white/30'
                     : 'bg-amber-500 text-vinotinto-950 hover:bg-white'
                 }`}
               >
-                {esSolvente ? 'Abonar Mes' : 'Pagar Ahora'} <ArrowRight className="w-4 h-4 inline ml-2" />
+                Reportar pago <ArrowRight className="w-4 h-4 inline ml-2" />
               </button>
             <button
+              disabled={loading || failed || !transactions.length}
               onClick={async () => {
-                const { data: { user } } = await supabase.auth.getUser();
-                const studentName = user?.user_metadata?.full_name || user?.email || 'Estudiante';
-                const yearLabel = `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`;
-                const totalPagado = transactions.filter(t => t.status === 'paid').reduce((s,t) => s + t.amount, 0);
-                const totalPendiente = transactions.filter(t => t.status === 'pending' || t.status === 'in_review').reduce((s,t) => s + t.amount, 0);
-                const totalGeneral = totalPagado + totalPendiente;
-                const today = new Date().toLocaleDateString('es-VE', { year: 'numeric', month: 'long', day: 'numeric' });
-                const docNum = `EC-${new Date().getFullYear()}-${String(Math.floor(Math.random()*9999)).padStart(4,'0')}`;
+                const {data,error} = await supabase.auth.getUser();
+                if (error || data?.user?.id!==account?.id) return alert('Actualiza el historial para verificar tu sesión.');
+                const studentName = escapeHtml(account.user_metadata?.full_name || account.email || 'Estudiante');
+                const sums = totals(transactions);
+                const today = new Date().toLocaleDateString('es-VE', {timeZone:'America/Caracas',year:'numeric',month:'long',day:'numeric'});
 
                 // Convertir logo a base64 para incrustarlo en el PDF
                 let logoBase64 = '';
@@ -345,15 +198,15 @@ const FinanzasEstudiante = () => {
 
                 const rows = transactions.map((t, i) => `
                   <tr style="background:${i % 2 === 0 ? '#ffffff' : '#fafbfc'};">
-                    <td style="padding:14px 20px;border-bottom:1px solid #eef2f7;font-size:12px;color:#334155;font-weight:500;">${t.concept}</td>
-                    <td style="padding:14px 20px;border-bottom:1px solid #eef2f7;font-size:12px;color:#64748b;text-align:center;">${new Date(t.created_at || t.due_date).toLocaleDateString('es-VE')}</td>
-                    <td style="padding:14px 20px;border-bottom:1px solid #eef2f7;font-size:13px;font-weight:700;color:#0f172a;text-align:right;">$${t.amount.toFixed(2)}</td>
+                    <td style="padding:14px 20px;border-bottom:1px solid #eef2f7;font-size:12px;color:#334155;font-weight:500;">${escapeHtml(t.concept)}</td>
+                    <td style="padding:14px 20px;border-bottom:1px solid #eef2f7;font-size:12px;color:#64748b;text-align:center;">${financeDate(t.created_at || t.due_date)}</td>
+                    <td style="padding:14px 20px;border-bottom:1px solid #eef2f7;font-size:13px;font-weight:700;color:#0f172a;text-align:right;">$${Number(t.amount).toFixed(2)}</td>
                     <td style="padding:14px 20px;border-bottom:1px solid #eef2f7;text-align:center;">
                       <span style="display:inline-block;padding:5px 14px;border-radius:6px;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;${
                         t.status === 'paid' ? 'background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;' :
                         t.status === 'in_review' ? 'background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;' :
                         'background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;'
-                      }">${t.status === 'paid' ? '● Pagado' : t.status === 'in_review' ? '◐ En Revisión' : '○ Pendiente'}</span>
+                      }">${statusLabel(t.status)}</span>
                     </td>
                   </tr>
                 `).join('');
@@ -449,7 +302,7 @@ const FinanzasEstudiante = () => {
   </div>
   <div class="doc-meta">
     <span class="doc-type">Estado de Cuenta</span>
-    <p class="doc-number">N° ${docNum}</p>
+
     <p class="doc-date">${today}</p>
   </div>
 </div>
@@ -463,8 +316,8 @@ const FinanzasEstudiante = () => {
       <div class="sc-value">${studentName}</div>
     </div>
     <div class="student-cell">
-      <div class="sc-label">Año Escolar</div>
-      <div class="sc-value">${yearLabel}</div>
+      <div class="sc-label">Período</div>
+      <div class="sc-value">Todo el historial</div>
     </div>
     <div class="student-cell">
       <div class="sc-label">Movimientos</div>
@@ -472,7 +325,7 @@ const FinanzasEstudiante = () => {
     </div>
     <div class="student-cell">
       <div class="sc-label">Condición</div>
-      <div class="sc-value" style="color:${esSolvente ? '#047857' : '#b91c1c'}">${esSolvente ? '✓ Solvente' : '⚠ Pendiente'}</div>
+      <div class="sc-value" style="color:${esSolvente ? '#047857' : '#b91c1c'}">${condition}</div>
     </div>
   </div>
 </div>
@@ -490,15 +343,15 @@ const FinanzasEstudiante = () => {
 <div class="summary">
   <div class="summary-card paid">
     <div class="sm-label">Total Pagado</div>
-    <div class="sm-value">$${totalPagado.toFixed(2)}</div>
+    <div class="sm-value">$${sums.paid.toFixed(2)}</div>
   </div>
   <div class="summary-card pending">
-    <div class="sm-label">Total Pendiente</div>
-    <div class="sm-value">$${totalPendiente.toFixed(2)}</div>
+    <div class="sm-label">Pendiente o vencido</div>
+    <div class="sm-value">$${sums.pending.toFixed(2)}</div>
   </div>
   <div class="summary-card total">
-    <div class="sm-label">Total General</div>
-    <div class="sm-value">$${totalGeneral.toFixed(2)}</div>
+    <div class="sm-label">En revisión</div>
+    <div class="sm-value">$${sums.review.toFixed(2)}</div>
   </div>
 </div>
 
@@ -506,8 +359,8 @@ const FinanzasEstudiante = () => {
   <div class="status-box ${esSolvente ? 'status-solvente' : 'status-pendiente'}">
     <div class="status-icon">${esSolvente ? '✓' : '!'}</div>
     <div class="status-text">
-      <h3>${esSolvente ? 'Estudiante Solvente' : 'Pagos Pendientes'}</h3>
-      <p>${esSolvente ? 'El estudiante se encuentra al día con todos sus compromisos financieros.' : 'El estudiante presenta compromisos financieros pendientes con la institución.'}</p>
+      <h3>Resumen informativo</h3>
+      <p>Los importes se agrupan por estado. Un cargo y su reporte pueden figurar por separado. Consulta el saldo con administración.</p>
     </div>
   </div>
 </div>
@@ -528,7 +381,8 @@ const FinanzasEstudiante = () => {
 
                 const blob = new Blob([html], { type: 'text/html' });
                 const url = URL.createObjectURL(blob);
-                window.open(url, '_blank');
+                window.open(url, '_blank', 'noopener,noreferrer');
+                setTimeout(()=>URL.revokeObjectURL(url),60000);
               }}
               className="px-8 py-5 bg-white/10 backdrop-blur-md text-white border border-white/20 rounded-[2rem] text-xs font-black uppercase tracking-widest hover:bg-white/20 transition-all"
             >
@@ -543,7 +397,7 @@ const FinanzasEstudiante = () => {
         {/* ── COLUMNA IZQUIERDA: LISTA DE MESES ── */}
         <div className="lg:col-span-2 space-y-6">
           <div className="flex items-center justify-between px-2">
-            <h3 className="text-2xl font-black text-gray-900 tracking-tight italic">Mensualidades {new Date().getFullYear()}-{new Date().getFullYear() + 1}</h3>
+            <h3 className="text-2xl font-black text-gray-900 tracking-tight italic">Historial de movimientos</h3>
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 bg-emerald-500 rounded-full"></span>
               <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Pagado</span>
@@ -558,17 +412,17 @@ const FinanzasEstudiante = () => {
                 <Loader2 className="w-10 h-10 animate-spin mb-4" />
                 <p className="text-sm font-bold uppercase tracking-widest">Cargando transacciones...</p>
               </div>
-            ) : transactions.length === 0 ? (
+            ) : failed ? <p role="alert">No se pudo consultar el historial. Pulsa Actualizar historial para reintentar.</p> : transactions.length === 0 ? (
               <div className="col-span-2 py-20 flex flex-col items-center justify-center text-gray-400 bg-white rounded-[2rem] border-2 border-dashed border-gray-100">
                 <Info className="w-10 h-10 mb-4 opacity-20" />
                 <p className="text-sm font-bold uppercase tracking-widest">No hay transacciones registradas</p>
               </div>
             ) : transactions.map((m, i) => (
               <Motion.div 
-                key={i}
+                key={m.id}
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.05 }}
+                transition={{ delay: Math.min(i,6) * 0.05 }}
                 className="bg-white rounded-[2rem] p-6 border border-gray-100 shadow-xl shadow-gray-200/40 group hover:shadow-2xl transition-all"
               >
                 <div className="flex items-center justify-between mb-4">
@@ -587,9 +441,7 @@ const FinanzasEstudiante = () => {
                     m.status === 'in_review' ? 'bg-blue-100 text-blue-700 animate-pulse' :
                     'bg-red-100 text-red-700 animate-pulse'
                   }`}>
-                    {m.status === 'paid' ? 'Pagado' :
-                     m.status === 'in_review' ? 'En Revisión' :
-                     m.status === 'pending' ? 'Pendiente' : 'Vencido'}
+                    {statusLabel(m.status)}
                   </span>
                 </div>
 
@@ -603,7 +455,7 @@ const FinanzasEstudiante = () => {
                   </div>
                   <div className="text-right">
                     <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">Fecha</p>
-                    <p className="text-xs font-black text-gray-600">{new Date(m.created_at).toLocaleDateString()}</p>
+                    <p className="text-xs font-black text-gray-600">{financeDate(m.created_at)}</p>
                   </div>
                 </div>
               </Motion.div>
@@ -626,26 +478,11 @@ const FinanzasEstudiante = () => {
                   </div>
                   <div>
                     <h4 className="text-sm font-black text-gray-900 uppercase tracking-tighter">Pago Móvil</h4>
-                    <p className="text-[9px] font-bold text-vinotinto-600 uppercase tracking-widest">Único método disponible</p>
+                    <p className="text-[9px] font-bold text-vinotinto-600 uppercase tracking-widest">Consulta con administración</p>
                   </div>
                 </div>
 
-                <div className="space-y-6">
-                  <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 group hover:border-vinotinto-200 transition-all">
-                    <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-1">Banco</p>
-                    <p className="text-sm font-black text-gray-900">BANCO MERCANTIL (0105)</p>
-                  </div>
-                  
-                  <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 group hover:border-vinotinto-200 transition-all">
-                    <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-1">Teléfono</p>
-                    <p className="text-sm font-black text-gray-900">0412-555-1234</p>
-                  </div>
-                  
-                  <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 group hover:border-vinotinto-200 transition-all">
-                    <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-1">Cédula / RIF</p>
-                    <p className="text-sm font-black text-gray-900">V-12.345.678</p>
-                  </div>
-                </div>
+                <p className="text-sm text-gray-700">Antes de transferir, confirma con administración el monto, el método y los datos vigentes del destinatario.</p>
 
                 <div className="mt-8 p-4 bg-amber-50 rounded-2xl border border-amber-100 flex gap-3">
                   <Info className="w-5 h-5 text-amber-600 shrink-0" />
@@ -667,7 +504,7 @@ const FinanzasEstudiante = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setShowPaymentForm(false)}
+              onClick={() => !sending && setShowPaymentForm(false)}
               className="absolute inset-0 bg-[#300008]/60 backdrop-blur-md"
             />
             
@@ -675,7 +512,7 @@ const FinanzasEstudiante = () => {
               initial={{ scale: 0.9, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="relative w-full max-w-2xl bg-white rounded-[3rem] shadow-2xl overflow-hidden flex flex-col md:flex-row"
+              className="relative w-full max-w-2xl max-h-[90vh] bg-white rounded-[3rem] shadow-2xl overflow-y-auto flex flex-col md:flex-row"
             >
               {/* Sidebar del Modal */}
               <div className="md:w-64 bg-vinotinto-900 p-8 text-white flex flex-col justify-between relative overflow-hidden">
@@ -708,7 +545,7 @@ const FinanzasEstudiante = () => {
               {/* Contenido del Modal */}
               <div className="flex-1 p-8 md:p-12 bg-white relative">
                 <button 
-                  onClick={() => setShowPaymentForm(false)}
+                  onClick={() => !sending && setShowPaymentForm(false)}
                   className="absolute top-6 right-6 p-2 text-gray-300 hover:text-gray-900 transition-all"
                 >
                   <X className="w-6 h-6" />
@@ -734,39 +571,17 @@ const FinanzasEstudiante = () => {
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1">Mes a Cancelar</label>
-                        <select 
-                          value={mesPagar}
-                          onChange={handleMesChange}
-                          className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-6 py-4 text-sm font-black focus:border-vinotinto-300 outline-none transition-all shadow-inner appearance-none"
-                        >
-                          <option value="">Seleccione mes...</option>
-                          <option value="Septiembre">Septiembre - $50</option>
-                          <option value="Octubre">Octubre - $50</option>
-                          <option value="Noviembre">Noviembre - $50</option>
-                          <option value="Diciembre">Diciembre - $45</option>
-                          <option value="Enero">Enero - $50</option>
-                          <option value="Febrero">Febrero - $50</option>
-                          <option value="Marzo">Marzo - $50</option>
-                          <option value="Abril">Abril - $50</option>
-                          <option value="Mayo">Mayo - $50</option>
-                          <option value="Junio">Junio - $50</option>
-                          <option value="Julio">Julio - $45</option>
-                          <option value="Inscripción">Inscripción - $150</option>
-                        </select>
+                        <label className="block text-xs font-bold text-gray-700">Concepto y período
+                          <input value={concept} onChange={e=>setConcept(e.target.value)} className="mt-2 w-full bg-gray-50 rounded-xl px-4 py-4" />
+                        </label>
                       </div>
                     </div>
-
-                    <div className="p-6 bg-vinotinto-50 rounded-[2rem] border border-vinotinto-100">
-                      <p className="text-[10px] font-black text-vinotinto-800 uppercase tracking-widest mb-2">Total a Transferir (BCV)</p>
-                      <p className="text-3xl font-black text-vinotinto-900 italic">{formatBs(parseFloat(montoPagar || '0'))}</p>
-                      <div className="flex justify-between items-center mt-2 pt-2 border-t border-vinotinto-100">
-                        <p className="text-[9px] font-bold text-vinotinto-400 uppercase">Ref: ${montoPagar} USD</p>
-                        <p className="text-[9px] font-black text-vinotinto-600 uppercase">Tasa BCV: Bs. {tasaBCV.toFixed(2)}</p>
-                      </div>
-                    </div>
-
-                    <button 
+                    <label className="block text-sm font-bold text-gray-700">Monto reportado en USD
+                      <input type="number" step="0.01" min="0.01" value={montoPagar} onChange={e=>setMontoPagar(e.target.value)} className="mt-2 w-full bg-gray-50 rounded-xl px-4 py-4" />
+                    </label>
+                    {rate && validAmount(montoPagar) && <p className="text-sm text-gray-700">Equivalente orientativo según DolarAPI del {rate.date} · {formatBs(Number(montoPagar))}</p>}
+                    <button
+                      disabled={!validReport}
                       onClick={() => setPaymentStep(2)}
                       className="w-full py-5 bg-vinotinto-800 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:bg-vinotinto-900 transition-all active:scale-95"
                     >
@@ -788,7 +603,7 @@ const FinanzasEstudiante = () => {
                         onChange={handleFileChange}
                         className="hidden" 
                         id="receipt-upload" 
-                        accept="image/*"
+                        accept="image/png,image/jpeg" disabled={sending}
                       />
                       <label 
                         htmlFor="receipt-upload"
@@ -805,7 +620,7 @@ const FinanzasEstudiante = () => {
                         ) : (
                           <>
                             <Upload className="w-10 h-10 text-gray-300 mb-3 group-hover:text-vinotinto-400" />
-                            <p className="text-xs font-black text-gray-500">Haz clic para subir o arrastra</p>
+                            <p className="text-xs font-black text-gray-500">Selecciona el comprobante</p>
                             <p className="text-[10px] text-gray-300 font-bold mt-1 uppercase tracking-widest">JPG, PNG hasta 5MB</p>
                           </>
                         )}
@@ -818,17 +633,17 @@ const FinanzasEstudiante = () => {
 
                     <div className="flex gap-4">
                       <button 
-                        onClick={() => setPaymentStep(1)}
+                        disabled={sending} onClick={() => setPaymentStep(1)}
                         className="flex-1 py-5 bg-gray-100 text-gray-500 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-gray-200 transition-all"
                       >
                         Atrás
                       </button>
                       <button 
                         onClick={handleEnviarPago}
-                        disabled={!selectedFile}
+                        disabled={!selectedFile || sending}
                         className="flex-[2] py-5 bg-vinotinto-800 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:bg-vinotinto-900 transition-all disabled:opacity-30"
                       >
-                        Validar Pago <CheckCircle2 className="w-4 h-4 inline ml-2" />
+                        {sending ? "Enviando…" : "Enviar reporte"} <CheckCircle2 className="w-4 h-4 inline ml-2" />
                       </button>
                     </div>
                   </Motion.div>
@@ -841,10 +656,10 @@ const FinanzasEstudiante = () => {
                     </div>
                     <h4 className="text-3xl font-black text-gray-900 tracking-tight italic mb-4 leading-none">¡Recibido con éxito!</h4>
                     <p className="text-sm text-gray-500 font-medium max-w-xs mb-10 leading-relaxed">
-                      Tu reporte de pago ha sido enviado al departamento administrativo. Se validará en las próximas 24-48 horas hábiles.
+                      Tu reporte quedó registrado para revisión de administración.
                     </p>
                     <button 
-                      onClick={() => setShowPaymentForm(false)}
+                      onClick={() => !sending && setShowPaymentForm(false)}
                       className="px-12 py-5 bg-vinotinto-800 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:bg-vinotinto-900 transition-all"
                     >
                       Entendido

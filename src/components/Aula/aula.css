@@ -1,0 +1,654 @@
+.aula .empty,
+.aula .summary,
+.aula .agenda-date,
+.aula .book-foot,
+.aula .grow small,
+.aula .deadline small {
+  color: var(--muted);
+}
+.aula .tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 4px;
+  width: fit-content;
+}
+.aula .tabs button {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 15px;
+  border-radius: 7px;
+}
+.aula .tabs button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #30101b1a;
+}
+.aula .tabs {
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.aula .pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.44fr) minmax(330px, 1fr);
+  gap: 22px;
+}
+.aula .head,
+.aula .row,
+.aula .book-foot,
+.aula .agenda-date,
+.aula .shortcuts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.aula .head {
+  min-height: 34px;
+  margin-bottom: 10px;
+}
+.aula .head h2 {
+  font:
+    750 20px/1.3 'Plus Jakarta Sans',
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.aula .link,
+.aula .summary,
+.aula .arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.aula .link {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  min-height: 34px;
+}
+.adm.aula .link svg,
+.adm.aula .row > svg:last-child {
+  width: 16px;
+}
+.aula .link:hover {
+  text-decoration: underline;
+}
+.aula .row {
+  width: 100%;
+  text-align: left;
+  min-height: 68px;
+  padding: 12px 0;
+}
+.aula .row + .row {
+  border-top: 1px solid var(--rule);
+}
+.aula .grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+.aula .grow small,
+.aula .deadline small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 3px;
+}
+.aula .task {
+  min-height: 78px;
+  gap: 15px;
+}
+.aula .tile {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 45px;
+  border-radius: 10px;
+  flex: none;
+}
+.adm.aula .tile svg {
+  width: 23px;
+  height: 23px;
+}
+.aula .status,
+.aula .deadline {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+}
+.aula .status {
+  color: var(--accent);
+  background: var(--tint);
+  padding: 5px 10px;
+  border-radius: 6px;
+}
+.aula .today {
+  color: var(--accent);
+}
+.aula .ok {
+  color: #216549;
+  background: #e0f2e9;
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+.aula .queue {
+  display: flex;
+  flex-direction: column;
+}
+.aula .summary {
+  margin-top: auto;
+  border-top: 1px solid var(--rule);
+  padding: 15px 0 3px;
+  font-size: 13px;
+}
+.adm.aula .summary svg {
+  width: 16px;
+}
+.aula .arrows button {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+.aula .week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.aula .week button {
+  display: grid;
+  gap: 3px;
+  justify-content: center;
+  border-radius: 9px;
+  padding: 6px 0;
+  font-size: 15px;
+}
+.aula .week small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.aula .week button[aria-pressed='true'] {
+  background: var(--wine);
+  color: white;
+}
+.aula .week [aria-pressed='true'] small {
+  color: inherit;
+}
+.aula .agenda-date {
+  font-size: 12px;
+  min-height: 36px;
+  margin: 7px 0 0;
+}
+.aula .agenda-date::first-letter {
+  text-transform: uppercase;
+}
+.aula .class-head {
+  margin: 24px 0 12px;
+}
+.aula .class-head h2 {
+  font-size: 23px;
+}
+.aula .courses,
+.aula .shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.aula .courses button,
+.aula .shortcuts button {
+  border-radius: 13px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  overflow: hidden;
+  text-align: left;
+}
+.aula .book {
+  min-height: 116px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 16px 42% 16px 21px;
+  overflow: hidden;
+}
+.aula .book strong {
+  font:
+    600 24px/1.1 Georgia,
+    serif;
+  letter-spacing: -0.025em;
+}
+.aula .book span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.adm.aula .courses svg.art {
+  position: absolute;
+  height: 100%;
+  width: 42%;
+  right: 1%;
+  top: 0;
+}
+.aula .book-foot {
+  padding: 13px 20px;
+  font-size: 13px;
+}
+.aula .book-foot svg,
+.aula .shortcuts svg {
+  color: var(--accent);
+}
+.aula .shortcuts button {
+  justify-content: flex-start;
+  padding: 18px;
+  font-weight: 700;
+}
+.aula .shortcuts svg:last-child {
+  margin-left: auto;
+}
+.aula .tabs button:hover {
+  color: var(--accent);
+}
+.aula .arrows button:hover,
+.aula .week button:not([aria-pressed='true']):hover,
+.aula .shortcuts button:hover {
+  background: var(--soft);
+}
+.aula .courses button:hover,
+.aula .shortcuts button:hover {
+  border-color: var(--accent);
+}
+.aula .empty {
+  padding: 18px 0;
+}
+.aula .back {
+  margin-bottom: 15px;
+}
+@media (max-width: 1230px) {
+  .aula .pair,
+  .aula .courses,
+  .aula .shortcuts {
+    gap: 14px;
+  }
+  .aula .pair {
+    grid-template-columns: minmax(0, 1.28fr) minmax(295px, 1fr);
+  }
+  .aula .task {
+    gap: 9px;
+  }
+  .aula .adm-box {
+    padding: 17px;
+  }
+  .aula .book {
+    padding-left: 15px;
+  }
+  .aula .book strong {
+    font-size: 21px;
+  }
+}
+@media (max-width: 830px) {
+  .aula .pair {
+    grid-template-columns: 1fr;
+  }
+  .aula .book strong {
+    font-size: 19px;
+  }
+  .aula .shortcuts button {
+    padding: 12px;
+    gap: 7px;
+  }
+}
+@media (max-width: 680px) {
+  .aula .courses,
+  .aula .shortcuts {
+    grid-template-columns: 1fr;
+  }
+  .aula .book {
+    min-height: 105px;
+    padding-left: 20px;
+  }
+  .aula .book strong {
+    font-size: 24px;
+  }
+  .aula .adm-heading p {
+    font-size: 12px;
+  }
+  .aula .head h2 {
+    font-size: 18px;
+  }
+  .aula .task {
+    gap: 9px;
+  }
+  .aula .task .tile {
+    width: 34px;
+    height: 38px;
+  }
+  .adm.aula .tile svg {
+    width: 18px;
+  }
+  .aula .task strong {
+    font-size: 13px;
+  }
+  .aula .task > svg:last-child {
+    display: none;
+  }
+  .aula .status {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .aula .link {
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .aula .class-head h2 {
+    font-size: 21px;
+  }
+  .aula .adm-box {
+    padding: 15px;
+  }
+  .aula .summary {
+    font-size: 12px;
+  }
+  .adm.aula .adm-heading h1 {
+    font-size: 32px;
+  }
+}
+@media (max-width: 370px) {
+  .aula .task .tile {
+    display: none;
+  }
+  .aula .head {
+    gap: 4px;
+  }
+  .aula .head h2 {
+    font-size: 16px;
+  }
+  .adm.aula .link svg {
+    display: none;
+  }
+}
+
+.aula .adm-crumb b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aula .adm-account span {
+  max-width: 175px;
+}
+.aula .adm-results button {
+  overflow-wrap: anywhere;
+}
+.aula .week button {
+  position: relative;
+  padding-bottom: 12px;
+}
+.aula .week i {
+  height: 4px;
+  width: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  position: absolute;
+  bottom: 4px;
+  left: calc(50% - 2px);
+}
+.aula .agenda-date span:first-letter {
+  text-transform: uppercase;
+}
+.aula .agenda .task {
+  min-height: 58px;
+  padding: 8px 0;
+  gap: 8px;
+}
+.aula .agenda .tile,
+.aula .agenda .task > svg {
+  display: none;
+}
+.aula .agenda .grow {
+  border-left: 3px solid var(--plot);
+  padding-left: 10px;
+}
+.aula .agenda .empty {
+  padding: 24px 0;
+}
+.aula .calendar {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.aula .agenda label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 10px 0 18px;
+}
+.aula .book,
+.aula .book-foot {
+  overflow-wrap: anywhere;
+}
+.aula .book strong {
+  z-index: 1;
+}
+.aula .notices {
+  max-height: 62dvh;
+  overflow: auto;
+}
+.aula .notices > div > div:first-child {
+  display: none;
+}
+.aula .adm-dialog:not(.adm-drawer) .adm-dialog-inner {
+  display: grid;
+  gap: 15px;
+}
+.aula .adm-drawer .adm-brand {
+  padding-right: 45px;
+}
+.aula .adm-dialog-head {
+  overflow-wrap: anywhere;
+}
+.aula .adm-dialog input {
+  width: 100%;
+}
+.aula .adm-primary:disabled {
+  opacity: 0.65;
+}
+.aula .assistant .absolute.bottom-4 {
+  max-width: calc(100vw - 36px);
+  max-height: calc(100dvh - 54px);
+}
+.aula .adm-module :is(h1, h2, h3) {
+  overflow-wrap: anywhere;
+}
+.aula .adm-module :is(.flex, .grid) > * {
+  min-width: 0;
+}
+.aula .adm-module .tracking-tighter {
+  letter-spacing: normal;
+}
+.aula[data-theme='dark'] .adm-module :is(.bg-slate-900, .bg-slate-800, .bg-gray-900) {
+  background-color: var(--paper);
+}
+.aula[data-theme='dark']
+  .adm-module
+  :is(.bg-slate-100, .bg-gray-100, .bg-white\/80, .bg-white\/90, .bg-gray-50\/50, .bg-slate-50\/50) {
+  background-color: var(--soft);
+}
+.aula[data-theme='dark']
+  .adm-module
+  :is(.text-slate-700, .text-gray-700, .text-slate-600, .text-gray-600, .text-black) {
+  color: var(--ink);
+}
+.aula[data-theme='dark'] .adm-module :is(.text-slate-300, .text-gray-300) {
+  color: var(--muted);
+}
+.aula[data-theme='dark']
+  .adm-module
+  :is(.bg-vinotinto-50, .bg-amber-50, .bg-emerald-50, .bg-blue-50, .bg-red-50) {
+  color: #39272d;
+}
+.aula .aula-wait {
+  position: fixed;
+  inset: 45% auto auto 50%;
+  transform: translateX(-50%);
+  background: var(--paper);
+  padding: 18px;
+}
+@media (max-width: 830px) {
+  .aula .calendar {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .aula .adm-tools {
+    gap: 0;
+  }
+  .aula .adm-top .adm-icon {
+    width: 36px;
+  }
+  .aula .adm-account {
+    display: none;
+  }
+  .aula .adm-module .p-10,
+  .aula .adm-module .p-8 {
+    padding: 16px;
+  }
+  .aula .adm-module .text-4xl {
+    font-size: 25px;
+    line-height: 1.2;
+  }
+  .aula .adm-module .text-3xl {
+    font-size: 22px;
+    line-height: 1.25;
+  }
+}
+@media print {
+  .adm.aula,
+  .aula .adm-work > main {
+    height: auto;
+    overflow: visible;
+    display: block;
+  }
+  .aula :is(.adm-top, .adm-side, .assistant) {
+    display: none;
+  }
+}
+
+.aula .student-report .report-tools {
+  background: var(--paper);
+  border-color: var(--rule);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.aula .student-report .report-tools h2 {
+  display: none;
+}
+.aula .student-report .report-tools p {
+  color: var(--muted);
+  letter-spacing: normal;
+  text-transform: none;
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
+}
+.aula .student-report .report-tools button {
+  background: var(--wine);
+  border-radius: 8px;
+  letter-spacing: normal;
+  text-transform: none;
+  font-size: 14px;
+  padding: 12px 18px;
+}
+.aula .report-paper {
+  color: black;
+  color-scheme: light;
+  width: 800px;
+  max-width: none;
+  margin: auto;
+}
+.aula .student-report .overflow-x-auto {
+  border-radius: 14px;
+  box-shadow: none;
+}
+.aula #aula-overlays :is(h2, h3) {
+  letter-spacing: normal;
+  text-transform: none;
+  font-family: Georgia, serif;
+  font-weight: 500;
+  font-style: normal;
+}
+.aula #aula-overlays h2 {
+  font-size: 28px;
+}
+.aula #aula-overlays :is(input, select, textarea) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.aula .adm-module :is(button, label) {
+  letter-spacing: normal;
+}
+.aula .adm-module :is(.text-gray-300, .text-slate-300):not(.text-white) {
+  color: var(--muted);
+}
+.aula .adm-results button {
+  white-space: normal;
+}
+.aula .adm-dialog .notices .p-4 {
+  padding: 10px;
+}
+.aula .adm-dialog .notices [role='button']:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.aula .adm-crumb b {
+  min-width: 0;
+}
+.aula .adm-top .adm-account b {
+  flex: none;
+}
+.aula .adm-module .adm-heading h1 {
+  text-transform: none;
+  font:
+    400 clamp(32px, 3vw, 47px)/1.15 Georgia,
+    serif;
+}
+
+.aula[data-theme='dark'] .adm-module [class*='bg-slate-900/'] {
+  background-color: var(--paper);
+}
+.aula[data-theme='dark'] .adm-module .bg-emerald-50.text-gray-700 {
+  color: #153c34;
+}
+.aula[data-theme='dark'] .adm-module .bg-emerald-50 .text-gray-400 {
+  color: #47574e;
+}
+.aula .adm-module[data-module='boletin'] .teacher-grade-intro {
+  display: none;
+}
+.aula .adm-module[data-module='vlog'] .vlog-intro-title {
+  display: none;
+}
+.aula .adm-module .adm-heading h1 {
+  color: var(--ink);
+}
+.aula .adm-module .adm-heading {
+  margin-bottom: 24px;
+}
+.aula .adm-module button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.aula .adm-side nav button {
+  overflow-wrap: anywhere;
+}
+.aula .adm-top .adm-account img {
+  flex: none;
+}
+.aula .adm-home .row .grow {
+  overflow-wrap: anywhere;
+}
+.aula .adm-module .adm-secondary {
+  color: var(--ink);
+}

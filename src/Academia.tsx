@@ -1,12 +1,7 @@
+import { useLocation } from 'react-router-dom';
 import React from 'react';
 import { motion, AnimatePresence, useInView } from 'framer-motion';
-import {
-  BookOpen, GraduationCap, Users, Clock, Star,
-  ChevronDown, ChevronRight, Trophy, Palette, Globe,
-  Cpu, Dumbbell, Music, FlaskConical, Brain,
-  Calendar, CheckCircle2, Sparkles, Target, ArrowRight,
-  Award, Shield, Lightbulb, Heart
-} from 'lucide-react';
+import { BookOpen, GraduationCap, Users, Clock, Star, ChevronDown, Trophy, Globe, Calendar, CheckCircle2, Sparkles, Target, ArrowRight, Award, Heart } from 'lucide-react';
 
 
 // ── Interfaces ──
@@ -115,6 +110,7 @@ const LevelCard = ({ level, index, isExpanded, onToggle }: { level: LevelData; i
 
   return (
     <motion.div
+      id={level.id}
       ref={ref}
       initial={{ opacity: 0, y: 40 }}
       animate={isInView ? { opacity: 1, y: 0 } : {}}
@@ -122,7 +118,6 @@ const LevelCard = ({ level, index, isExpanded, onToggle }: { level: LevelData; i
       className="group"
     >
       <div
-        onClick={onToggle}
         className={`relative bg-white rounded-[2.5rem] overflow-hidden border transition-all duration-500 cursor-pointer ${
           isExpanded
             ? 'border-vinotinto/20 shadow-2xl shadow-vinotinto/5'
@@ -130,7 +125,9 @@ const LevelCard = ({ level, index, isExpanded, onToggle }: { level: LevelData; i
         }`}
       >
         {/* Header */}
-        <div className="p-8 md:p-10 flex items-start gap-6">
+        <div role="button" tabIndex={0} aria-expanded={isExpanded} onClick={onToggle}
+          onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onToggle()}}}
+          className="school-level p-8 md:p-10 flex items-start gap-6">
           <div className={`w-16 h-16 bg-gradient-to-br ${level.color} rounded-2xl flex items-center justify-center shadow-lg shrink-0 group-hover:scale-110 transition-transform duration-500`}>
             <div className="text-white">
               {React.cloneElement(level.icon as React.ReactElement<any>, { size: 30 })}
@@ -299,142 +296,18 @@ const ProgramCard = ({ program, delay }: { program: ProgramData; delay: number }
 const Academia = () => {
   const [expandedLevel, setExpandedLevel] = React.useState<string | null>(null);
 
+  const {hash}=useLocation();
+  React.useEffect(()=>{
+    const id=hash.slice(1);
+    if(LEVELS.some(level=>level.id===id))setExpandedLevel(id);
+  },[hash]);
+
   const toggleLevel = (id: string) => {
     setExpandedLevel(prev => prev === id ? null : id);
   };
 
   return (
     <>
-      {/* ═══════ Hero ═══════ */}
-      <section className="relative min-h-[70vh] flex items-center overflow-hidden bg-vinotinto-dark pt-[16vh] pb-16">
-        <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-gradient-to-br from-vinotinto-dark via-vinotinto to-vinotinto-dark opacity-95"></div>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_40%,rgba(184,134,11,0.12),transparent_60%)]"></div>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_70%,rgba(184,134,11,0.08),transparent_50%)]"></div>
-          {/* Decorative shapes */}
-          <div className="absolute top-16 right-20 w-72 h-72 border border-gold/8 rounded-full opacity-20"></div>
-          <div className="absolute bottom-16 left-16 w-48 h-48 border border-white/5 rounded-full"></div>
-          <div className="absolute top-1/3 left-1/3 w-[500px] h-[500px] bg-gold/3 blur-[180px] rounded-full"></div>
-          {/* Floating icons */}
-          <div className="absolute top-[15%] right-[10%] text-white/5"><BookOpen size={120} /></div>
-          <div className="absolute bottom-[20%] left-[8%] text-white/5"><GraduationCap size={90} /></div>
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-8 w-full">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8 }}
-            >
-              <motion.span
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3 }}
-                className="inline-flex items-center gap-3 bg-white/5 backdrop-blur-md text-gold border border-white/10 px-6 py-2.5 rounded-full text-[11px] font-black uppercase tracking-[0.3em] mb-8 shadow-xl"
-              >
-                <span className="w-2 h-2 rounded-full bg-gold animate-pulse shadow-[0_0_10px_#b8860b]"></span>
-                Excelencia Académica
-              </motion.span>
-
-              <h2 className="text-5xl lg:text-7xl font-display font-black mb-6 leading-[0.95] tracking-tighter text-white drop-shadow-2xl">
-                Nuestra <br />
-                <span className="text-gold italic">Oferta</span>{' '}
-                Académica
-              </h2>
-
-              <p className="text-xl text-white/60 mb-10 max-w-xl font-medium leading-relaxed">
-                Tres niveles educativos diseñados para desarrollar el potencial integral de cada estudiante, desde preescolar hasta la educación media general.
-              </p>
-
-              <div className="flex flex-wrap gap-5">
-                {LEVELS.map((level, i) => (
-                  <motion.button
-                    key={level.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.5 + i * 0.1 }}
-                    onClick={() => {
-                      setExpandedLevel(level.id);
-                      document.getElementById('niveles')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="bg-white/10 backdrop-blur-md text-white border border-white/15 px-6 py-3 rounded-xl text-sm font-bold hover:bg-white/20 hover:border-white/30 transition-all flex items-center gap-2 group"
-                  >
-                    {React.cloneElement(level.icon as React.ReactElement<any>, { size: 16, className: 'text-gold' })}
-                    {level.title}
-                    <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform opacity-60" />
-                  </motion.button>
-                ))}
-              </div>
-            </motion.div>
-
-            {/* Right side: visual element */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 1.2, delay: 0.4 }}
-              className="hidden lg:flex justify-center items-center relative"
-            >
-              <div className="absolute inset-0 bg-gold/5 blur-[100px] rounded-full scale-150"></div>
-              <div className="relative">
-                {/* Stat cards floating */}
-                <div className="relative w-80 h-80">
-                  <motion.div
-                    animate={{ y: [-8, 8, -8] }}
-                    transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-                    className="absolute top-0 left-0 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-5 shadow-2xl"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-gradient-to-br from-pink-500 to-rose-600 rounded-xl flex items-center justify-center">
-                        <Heart size={18} className="text-white" />
-                      </div>
-                      <div>
-                        <p className="text-white font-black text-lg leading-none">Preescolar</p>
-                        <p className="text-white/40 text-[10px] font-bold uppercase tracking-wider">3 a 5 años</p>
-                      </div>
-                    </div>
-                  </motion.div>
-
-                  <motion.div
-                    animate={{ y: [6, -6, 6] }}
-                    transition={{ repeat: Infinity, duration: 5, ease: "easeInOut" }}
-                    className="absolute top-24 right-0 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-5 shadow-2xl"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
-                        <BookOpen size={18} className="text-white" />
-                      </div>
-                      <div>
-                        <p className="text-white font-black text-lg leading-none">Primaria</p>
-                        <p className="text-white/40 text-[10px] font-bold uppercase tracking-wider">1ero – 6to grado</p>
-                      </div>
-                    </div>
-                  </motion.div>
-
-                  <motion.div
-                    animate={{ y: [-5, 10, -5] }}
-                    transition={{ repeat: Infinity, duration: 3.5, ease: "easeInOut" }}
-                    className="absolute bottom-0 left-8 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-5 shadow-2xl"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-gradient-to-br from-vinotinto to-vinotinto-dark rounded-xl flex items-center justify-center">
-                        <GraduationCap size={18} className="text-gold" />
-                      </div>
-                      <div>
-                        <p className="text-white font-black text-lg leading-none">Media General</p>
-                        <p className="text-white/40 text-[10px] font-bold uppercase tracking-wider">1ero – 5to año</p>
-                      </div>
-                    </div>
-                  </motion.div>
-
-
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
       {/* ═══════ Quick Stats ═══════ */}
       <section className="py-12 px-8 bg-white border-b border-slate-100">
         <div className="max-w-7xl mx-auto">

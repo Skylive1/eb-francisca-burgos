@@ -4,6 +4,8 @@ import schoolApi from './server/local-api.cjs';
 import viteCompression from 'vite-plugin-compression';
 
 export default defineConfig({
+  // Never expose provider credentials from legacy VITE_* entries.
+  envPrefix: ['VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY'],
   plugins: [
     schoolApi,
     react(),

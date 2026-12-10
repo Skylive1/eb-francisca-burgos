@@ -1,37 +1,10 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Shield, FileText, Lock, Globe, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 
 const Terminos = () => {
   return (
     <>
-      <section className="relative min-h-[40vh] flex items-center overflow-hidden bg-vinotinto-dark pt-[16vh] pb-16">
-        <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-gradient-to-br from-vinotinto-dark via-vinotinto to-vinotinto-dark opacity-95"></div>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,rgba(184,134,11,0.15),transparent_60%)]"></div>
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-8 w-full text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
-            <motion.span
-              className="inline-flex items-center gap-3 bg-white/5 backdrop-blur-md text-gold border border-white/10 px-6 py-2.5 rounded-full text-[11px] font-black uppercase tracking-[0.3em] mb-8 shadow-xl"
-            >
-              Marco Legal
-            </motion.span>
-            <h2 className="text-5xl lg:text-7xl font-display font-black mb-6 leading-[0.95] tracking-tighter text-white drop-shadow-2xl italic">
-              Términos y <span className="text-gold">Condiciones</span>
-            </h2>
-            <p className="text-xl text-white/60 max-w-2xl mx-auto font-medium leading-relaxed">
-              Regulaciones para el uso de nuestra plataforma digital y servicios educativos.
-            </p>
-          </motion.div>
-        </div>
-      </section>
-
       <section className="py-24 px-8 bg-white">
         <div className="max-w-4xl mx-auto">
           <div className="prose prose-slate max-w-none space-y-12">

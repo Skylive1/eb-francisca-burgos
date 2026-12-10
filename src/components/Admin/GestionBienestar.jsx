@@ -1,3 +1,5 @@
+import {readAll} from '../Aula/agenda.mjs';
+import {displayReport,confirmed} from '../../lib/schoolRecords.mjs';
 import React, { useState, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -13,7 +15,8 @@ const GestionBienestar = ({ isDarkMode }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedReport, setSelectedReport] = useState(null);
-  const [showFollowUp, setShowFollowUp] = useState(false);
+  const [editor,setEditor]=useState('');
+  const [loadError,setLoadError]=useState(false);
   const [followUpNote, setFollowUpNote] = useState('');
   const [savingNote, setSavingNote] = useState(false);
 
@@ -28,7 +31,6 @@ const GestionBienestar = ({ isDarkMode }) => {
         schema: 'public', 
         table: 'wellness_reports' 
       }, (payload) => {
-        console.log('Nuevo reporte recibido!', payload);
         fetchReports(); // Recargamos para traer el perfil completo
       })
       .subscribe();
@@ -39,22 +41,20 @@ const GestionBienestar = ({ isDarkMode }) => {
   }, []);
 
   const fetchReports = async () => {
+    setLoadError(false);
     setLoading(true);
     try {
       // Unimos con profiles para obtener el nombre del estudiante
-      const { data, error } = await supabase
+      const data = await readAll(()=>supabase
         .from('wellness_reports')
         .select(`
           *,
           profiles:student_id (full_name, avatar_url, grade)
         `)
-        .order('created_at', { ascending: false });
-
-      console.log("📋 Wellness Reports - Data:", data, "Error:", error);
-      if (error) throw error;
-      setReports(data || []);
+        .order('created_at', { ascending: false }).order('id'));
+      setReports((data || []).map(displayReport));
     } catch (error) {
-      console.error('❌ Error fetching wellness reports:', error);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -65,7 +65,7 @@ const GestionBienestar = ({ isDarkMode }) => {
       const { error } = await supabase
         .from('wellness_reports')
         .update({ status: newStatus })
-        .eq('id', id);
+        .eq('id', id).select('id').single();
 
       if (error) throw error;
       fetchReports();
@@ -73,7 +73,7 @@ const GestionBienestar = ({ isDarkMode }) => {
         setSelectedReport(prev => ({ ...prev, status: newStatus }));
       }
     } catch (error) {
-      console.error('Error updating status:', error);
+      alert('No se pudo confirmar el cambio de estado.');
     }
   };
 
@@ -108,18 +108,11 @@ const GestionBienestar = ({ isDarkMode }) => {
   return (
     <div className="space-y-8 pb-20">
       {/* HEADER BANNER */}
-      <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
-        <div>
-          <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
-            Atención Estudiantil & Consejería
-          </span>
-          <h2 className={`text-3xl font-display font-black tracking-tight uppercase italic mt-1 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-            Gestión de Bienestar
-          </h2>
-        </div>
+      <div className="adm-toolbar">
+        <h1 className="adm-module-heading">Bienestar estudiantil</h1>
       </div>
 
-      {/* Header & Stats */}
+      {loadError&&<p role="alert">No se pudieron actualizar los reportes. <button onClick={fetchReports}>Reintentar</button></p>}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className={`p-6 rounded-[2.2rem] border shadow-xl transition-colors ${isDarkMode ? 'bg-[#0d0e12] border-white/10' : 'bg-white border-slate-100'}`}>
           <div className="flex items-center gap-4">
@@ -204,13 +197,13 @@ const GestionBienestar = ({ isDarkMode }) => {
               key={report.id}
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
-              onClick={() => setSelectedReport(report)}
+              onClick={() => {setEditor('');setFollowUpNote('');setSelectedReport(report)}}
               className={`p-6 rounded-[2rem] border cursor-pointer transition-all ${selectedReport?.id === report.id ? 'ring-2 ring-rose-500 border-transparent bg-rose-500/5' : isDarkMode ? 'bg-slate-900/50 border-slate-800 hover:bg-slate-800' : 'bg-white border-slate-100 hover:border-rose-200'}`}
             >
               <div className="flex gap-4 items-start">
                 <div className="relative">
                   <img 
-                    src={report.is_anonymous ? '/anonymous-avatar.png' : report.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(report.profiles?.full_name || 'U')}&background=random`} 
+                    src={report.profiles?.avatar_url || '/Fondo-Nuevo.png'}
                     alt="" 
                     className="w-12 h-12 rounded-xl object-cover"
                   />
@@ -221,7 +214,7 @@ const GestionBienestar = ({ isDarkMode }) => {
                 <div className="flex-1 min-w-0">
                   <div className="flex justify-between items-start mb-1">
                     <h4 className={`text-sm font-black truncate ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-                      {report.is_anonymous ? 'Estudiante Anónimo' : report.profiles?.full_name}
+                      {report.is_anonymous ? 'Nombre oculto' : report.profiles?.full_name}
                     </h4>
                     <span className="text-[9px] text-gray-500 font-bold whitespace-nowrap">
                       {new Date(report.created_at).toLocaleDateString()}
@@ -257,14 +250,14 @@ const GestionBienestar = ({ isDarkMode }) => {
                   <div className="flex items-center gap-5">
                     <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-lg border-2 border-white">
                       <img 
-                        src={selectedReport.is_anonymous ? '/anonymous-avatar.png' : selectedReport.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(selectedReport.profiles?.full_name || 'U')}&background=random`} 
+                        src={selectedReport.profiles?.avatar_url || '/Fondo-Nuevo.png'}
                         alt="" 
                         className="w-full h-full object-cover"
                       />
                     </div>
                     <div>
                       <h3 className={`text-xl font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-                        {selectedReport.is_anonymous ? 'Estudiante Anónimo' : selectedReport.profiles?.full_name}
+                        {selectedReport.is_anonymous ? 'Nombre oculto' : selectedReport.profiles?.full_name}
                       </h3>
                       <p className="text-xs text-gray-500 font-bold">{selectedReport.profiles?.grade || 'Información no disponible'}</p>
                     </div>
@@ -315,150 +308,35 @@ const GestionBienestar = ({ isDarkMode }) => {
                   </div>
                 )}
 
-                {/* SECCIÓN DE SEGUIMIENTO */}
-                <div className="mt-10 pt-10 border-t border-gray-500/10">
-                  {!showFollowUp ? (
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                      <div className="flex items-center gap-2">
-                        <MessageCircle size={16} className="text-vinotinto-500" />
-                        <span className="text-xs font-bold text-gray-500">¿Necesitas contactar al estudiante?</span>
-                      </div>
-                      <div className="flex gap-3">
-                        <button 
-                          onClick={() => {
-                            setShowFollowUp(true);
-                            setFollowUpNote(selectedReport.admin_notes || '');
-                          }}
-                          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${isDarkMode ? 'bg-white/5 text-gray-400 hover:bg-white/10 border border-white/10' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-200'}`}
-                        >
-                          <FileText size={12} />
-                          {selectedReport.admin_notes ? 'Editar Nota' : 'Nota Interna'}
-                        </button>
-                        <button 
-                          onClick={() => {
-                            setShowFollowUp(true);
-                            setFollowUpNote('');
-                          }}
-                          className="flex items-center gap-2 px-5 py-2.5 bg-vinotinto-800 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg hover:bg-vinotinto-700 active:scale-95 transition-all"
-                        >
-                          <Send size={12} />
-                          Contactar Estudiante
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <Motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Send size={14} className="text-vinotinto-500" />
-                          <span className="text-[10px] font-black uppercase tracking-widest text-vinotinto-500">Escribir Mensaje</span>
-                        </div>
-                        <button onClick={() => setShowFollowUp(false)} className="text-gray-400 hover:text-red-500 transition-colors">
-                          <X size={18} />
-                        </button>
-                      </div>
-                      <textarea
-                        value={followUpNote}
-                        onChange={e => setFollowUpNote(e.target.value)}
-                        placeholder="Escribe tu mensaje para el estudiante o una nota interna para el equipo de orientación..."
-                        rows={4}
-                        className={`w-full rounded-2xl p-5 text-sm font-medium outline-none resize-none border-2 transition-all focus:border-vinotinto-500 ${isDarkMode ? 'bg-white/5 border-white/10 text-white placeholder:text-gray-600' : 'bg-slate-50 border-slate-100 text-slate-900 placeholder:text-slate-400'}`}
-                      />
-                      <div className="flex gap-3">
-                        <button
-                          onClick={() => setShowFollowUp(false)}
-                          className={`py-3 px-5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${isDarkMode ? 'bg-white/5 text-gray-400 hover:bg-white/10' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          onClick={async () => {
-                            if (!followUpNote.trim()) return;
-                            setSavingNote(true);
-                            try {
-                              const { error } = await supabase
-                                .from('wellness_reports')
-                                .update({ 
-                                  admin_notes: followUpNote,
-                                  status: selectedReport.status === 'pending' ? 'in_progress' : selectedReport.status
-                                })
-                                .eq('id', selectedReport.id);
-                              
-                              if (error) throw error;
-                              
-                              setSelectedReport(prev => ({ ...prev, admin_notes: followUpNote, status: prev.status === 'pending' ? 'in_progress' : prev.status }));
-                              setShowFollowUp(false);
-                              fetchReports();
-                              alert('✅ Nota interna guardada');
-                            } catch (err) {
-                              alert('❌ Error: ' + err.message);
-                            } finally {
-                              setSavingNote(false);
-                            }
-                          }}
-                          disabled={savingNote || !followUpNote.trim()}
-                          className={`flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all flex items-center justify-center gap-2 disabled:opacity-40 ${isDarkMode ? 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}
-                        >
-                          {savingNote ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                          Solo Nota
-                        </button>
-                        <button
-                          onClick={async () => {
-                            if (!followUpNote.trim()) return;
-                            if (selectedReport.is_anonymous) {
-                              alert('⚠️ Este reporte es anónimo. No se puede enviar una notificación directa al estudiante.');
-                              return;
-                            }
-                            setSavingNote(true);
-                            try {
-                              // 1. Guardar nota en el reporte
-                              const { error: noteError } = await supabase
-                                .from('wellness_reports')
-                                .update({ 
-                                  admin_notes: followUpNote,
-                                  status: 'in_progress'
-                                })
-                                .eq('id', selectedReport.id);
-                              
-                              if (noteError) throw noteError;
-
-                              // 2. Enviar notificación al estudiante
-                              const { error: notifError } = await supabase
-                                .from('notifications')
-                                .insert({
-                                  user_id: selectedReport.student_id,
-                                  title: '💚 Mensaje del Equipo de Bienestar',
-                                  message: followUpNote,
-                                  type: 'wellness'
-                                });
-                              
-                              if (notifError) throw notifError;
-
-                              setSelectedReport(prev => ({ ...prev, admin_notes: followUpNote, status: 'in_progress' }));
-                              setShowFollowUp(false);
-                              fetchReports();
-                              alert('✅ Mensaje enviado al estudiante y nota guardada');
-                            } catch (err) {
-                              console.error('Error:', err);
-                              alert('❌ Error: ' + err.message);
-                            } finally {
-                              setSavingNote(false);
-                            }
-                          }}
-                          disabled={savingNote || !followUpNote.trim() || selectedReport.is_anonymous}
-                          className="flex-[2] py-3 bg-vinotinto-800 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg hover:bg-vinotinto-700 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-40"
-                        >
-                          {savingNote ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                          Enviar al Estudiante
-                        </button>
-                      </div>
-                      {selectedReport.is_anonymous && (
-                        <p className="text-[10px] text-amber-500 font-bold flex items-center gap-1.5 mt-2">
-                          <AlertCircle size={12} /> Este reporte es anónimo. Solo puedes guardar notas internas.
-                        </p>
-                      )}
-                    </Motion.div>
-                  )}
+                <div className="space-y-4">
+                  {!editor?<div className="flex flex-wrap gap-3">
+                    <button className="adm-secondary" onClick={()=>{setEditor('note');setFollowUpNote(selectedReport.admin_notes||'')}}>Nota interna</button>
+                    {!selectedReport.is_anonymous&&<button className="adm-primary" onClick={()=>{setEditor('reply');setFollowUpNote('')}}>Contactar al estudiante</button>}
+                  </div>:<form className="space-y-4" onSubmit={async e=>{
+                    e.preventDefault();
+                    const report=selectedReport,text=followUpNote.trim();
+                    if(!text||savingNote)return;
+                    setSavingNote(true);
+                    try{
+                      if(editor==='note'){
+                        const {error}=await supabase.rpc('save_private_wellness_note',{p_id:report.id,p_note:text});
+                        if(error)throw error;
+                        setSelectedReport(prev=>prev?.id===report.id?{...prev,admin_notes:text,status:prev.status==='pending'?'in_progress':prev.status}:prev);
+                      }else{
+                        if(report.is_anonymous||!report.student_id)throw Error();
+                        await confirmed(supabase.from('notifications').insert({user_id:report.student_id,title:'Mensaje del equipo de bienestar',message:text,type:'wellness'}));
+                      }
+                      setEditor('');setFollowUpNote('');fetchReports();
+                      alert(editor==='note'?'Nota guardada.':'Notificación enviada. La nota interna no cambió.');
+                    }catch{alert(editor==='note'?'No se pudo guardar la nota. Comprueba que esté aplicada la protección de notas privadas.':'No se pudo confirmar el envío. Revisa el estado antes de repetirlo.')}
+                    finally{setSavingNote(false)}
+                  }}>
+                    <label className="block">{editor==='note'?'Nota interna de orientación':'Mensaje que recibirá el estudiante'}
+                      <textarea className="block w-full p-3 mt-2" required rows={4} value={followUpNote} onChange={e=>setFollowUpNote(e.target.value)}/>
+                    </label>
+                    <button type="button" disabled={savingNote} onClick={()=>setEditor('')} className="adm-secondary">Cancelar</button>{' '}
+                    <button className="adm-primary" disabled={savingNote||!followUpNote.trim()}>{editor==='note'?'Guardar nota':'Enviar al estudiante'}</button>
+                  </form>}
                 </div>
               </Motion.div>
             ) : (

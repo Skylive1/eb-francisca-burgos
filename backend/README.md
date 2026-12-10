@@ -1,42 +1,9 @@
-# Backend PostgreSQL para Web Francisca Burgos
+# Servidor Express opcional
 
-Este backend provee APIs REST para conectar la aplicación con una base de datos PostgreSQL.
+La web de Vercel y el desarrollo con Vite usan los controladores de `api/`. Express sirve los mismos controladores y añade `GET /api/health`. Mantén `backend`, `api` y `server` juntos. El archivo histórico `schema.sql` no representa la base actual. No lo ejecutes en el proyecto del colegio.
 
-## Requisitos
+Desde `backend`, ejecuta `npm ci`, `npm run build` y `npm start`. El puerto predeterminado es 4000. Para Docker ejecuta `docker build -f backend/Dockerfile -t colegio-api .` **desde la raíz**.
 
-- Node.js 20+
-- PostgreSQL 15+ o Docker
+Define `SUPABASE_URL` y `SUPABASE_ANON_KEY` en el entorno del proceso. Si la web tiene otro origen, indica su URL exacta en `SCHOOL_WEB_ORIGIN`. El correo usa la configuración de EmailJS del proyecto. El tutor requiere `GEMINI_API_KEY` y `GEMINI_MODEL` en el servidor. No copies secretos en el código ni en la imagen.
 
-## Configuración
-
-1. Copia el archivo de ejemplo:
-   ```bash
-   cp .env.example .env
-   ```
-2. Ajusta `DATABASE_URL` para tu proyecto Supabase (PostgreSQL):
-   ```env
-   DATABASE_URL=postgresql://postgres:TU_CONTRASEÑA@<proyecto>.supabase.co:5432/postgres?sslmode=require
-   PORT=4000
-   ```
-
-> Si prefieres, también puedes usar `SUPABASE_DATABASE_URL` en lugar de `DATABASE_URL`.
-
-## Ejecutar localmente
-
-```bash
-cd backend
-npm install
-npm run dev
-```
-
-## Ejecutar con Docker
-
-```bash
-docker compose up --build
-```
-
-## Endpoints
-
-- `GET /api/news` - Lista noticias desde la base de datos.
-- `POST /api/admissions` - Envía un formulario de admisión.
-- `GET /api/health` - Verifica que el backend está activo.
+La instalación de Express no aplica migraciones. Verifica las instrucciones de despliegue en la auditoría antes de publicar.

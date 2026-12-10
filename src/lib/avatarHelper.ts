@@ -42,6 +42,7 @@ export function getAvatarInfo(url?: string | null): AvatarInfo {
 
 export function handleAvatarError(e: React.SyntheticEvent<HTMLImageElement>) {
   const img = e.currentTarget;
+  if (img.getAttribute('src') === INSTITUCION_AVATAR) return;
   img.onerror = null;
   img.src = INSTITUCION_AVATAR;
   img.classList.remove('object-cover');

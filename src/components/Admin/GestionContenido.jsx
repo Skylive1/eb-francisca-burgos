@@ -1,3 +1,5 @@
+import {readAll} from '../Aula/agenda.mjs';
+import {webUrl} from '../../lib/vlog.mjs';
 import React, { useState, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -49,7 +51,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
       image_url: '',
       thumbnail_url: '',
       video_url: '',
-      type: activeTab
+      link_url:'',category:'todos',event_date:'',type: activeTab
     }));
     fetchContent();
   }, [activeTab]);
@@ -60,30 +62,17 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
     { id: 'vlog', label: 'Vlog', icon: <Video size={16} />, group: 'vlog' }
   ].filter(tab => tabsFilter === 'all' || tab.group === tabsFilter);
 
-  const fetchContent = async () => {
-    setLoading(true);
-    try {
-      let query;
-      if (activeTab === 'news') {
-        query = supabase.from('school_news').select('*');
-      } else if (activeTab === 'events') {
-        query = supabase.from('school_events').select('*');
-      } else if (activeTab === 'vlog') {
-        query = supabase.from('vlog_posts').select('*');
-      } else {
-        setItems([]);
-        setLoading(false);
-        return;
-      }
-      
-      const { data, error } = await query.order('created_at', { ascending: false });
-      if (error) throw error;
-      setItems(data || []);
-    } catch (error) {
-      console.error('Error fetching content:', error);
-    } finally {
-      setLoading(false);
-    }
+  const [loadError,setLoadError]=useState(false);
+  const request=React.useRef(0);
+  const fetchContent=async()=>{
+    const id=++request.current;
+    const table={news:'school_news',events:'school_events',vlog:'vlog_posts'}[activeTab];
+    setLoading(true);setLoadError(false);
+    try{
+      const rows=await readAll(()=>supabase.from(table).select('*').order('created_at',{ascending:false}).order('id'));
+      if(id===request.current)setItems(rows);
+    }catch{if(id===request.current)setLoadError(true)}
+    finally{if(id===request.current)setLoading(false)}
   };
 
   const handleSubmit = async (e) => {
@@ -120,13 +109,14 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
         };
       }
       
-      payload.link_url = formData.link_url || '';
+      payload.link_url = formData.link_url?.trim() || '';
+      if([payload.video_url,payload.link_url].some(url=>url&&!webUrl(url)))throw Error('Usa enlaces completos que comiencen por https:// o http://.');
       
       let error;
       if (editingItem) {
-        ({ error } = await supabase.from(table).update(payload).eq('id', editingItem.id));
+        ({ error } = await supabase.from(table).update(payload).eq('id', editingItem.id).select('id').single());
       } else {
-        ({ error } = await supabase.from(table).insert([payload]));
+        ({ error } = await supabase.from(table).insert([payload]).select('id').single());
       }
       if (error) throw error;
       
@@ -192,16 +182,16 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
     try {
       const table = activeTab === 'news' ? 'school_news' : 
                     activeTab === 'events' ? 'school_events' : 'vlog_posts';
-      const { error } = await supabase.from(table).delete().eq('id', id);
+      const { error } = await supabase.from(table).delete().eq('id', id).select('id').single();
       if (error) throw error;
       fetchContent();
     } catch (error) {
-      console.error('Error deleting content:', error);
+      alert('No se pudo confirmar la eliminación. Actualiza la lista.');
     }
   };
 
   return (
-    <div className="space-y-8">
+    <div className="adm-cms space-y-8">{loadError&&<p role="alert">No se pudo consultar el contenido. <button onClick={fetchContent}>Reintentar</button></p>}
       {/* TABS CMS */}
       {tabs.length > 1 && (
         <div className="bg-white/5 backdrop-blur-xl p-2 rounded-[2rem] border border-white/10 flex gap-2">
@@ -219,11 +209,11 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
         </div>
       )}
 
-      <div className="flex justify-between items-center">
+      <div className="adm-toolbar">
         <div className="flex items-center gap-4">
-          <h3 className="text-2xl font-black text-white italic uppercase tracking-tighter">
-            Gestión de {activeTab === 'news' ? 'Noticias' : activeTab === 'events' ? 'Eventos' : 'Vlog'}
-          </h3>
+          <h1 className="adm-module-heading">
+            {activeTab === 'news' ? 'Noticias' : activeTab === 'events' ? 'Eventos' : 'Vlog escolar'}
+          </h1>
           <button 
             onClick={() => setVistaEstudiante(!vistaEstudiante)}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all ${vistaEstudiante ? 'bg-gold text-vinotinto-950 shadow-lg' : 'bg-white/10 text-white hover:bg-white/20 border border-white/10'}`}
@@ -235,7 +225,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
         
         {!vistaEstudiante && (
           <button 
-            onClick={() => { setEditingItem(null); setFormData({...formData, type: activeTab}); setShowModal(true); }}
+            onClick={() => { setEditingItem(null); setFormData({title:'',content:'',description:'',image_url:'',thumbnail_url:'',video_url:'',event_date:'',link_url:'',category:'todos',type:activeTab}); setShowModal(true); }}
             className="px-8 py-4 bg-emerald-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-emerald-700 transition-all shadow-lg flex items-center gap-3"
           >
             <Plus size={18} /> Nuevo Registro
@@ -324,13 +314,13 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
                     )}
                     <div className="absolute top-4 right-4 flex gap-2">
                        <button 
-                        onClick={() => { setEditingItem(item); setFormData(item); setShowModal(true); }}
+                        aria-label={"Editar " + (item.title)} title="Editar" onClick={() => { setEditingItem(item); setFormData({...item,image_url:item.image_url||item.thumbnail_url||""}); setShowModal(true); }}
                         className="p-3 bg-black/40 backdrop-blur-md rounded-xl text-white hover:bg-vinotinto-600 transition-all"
                       >
                         <Edit2 size={14} />
                       </button>
                       <button 
-                        onClick={() => handleDelete(item.id)}
+                        aria-label={"Eliminar " + (item.title)} title="Eliminar" onClick={() => handleDelete(item.id)}
                         className="p-3 bg-black/40 backdrop-blur-md rounded-xl text-white hover:bg-red-600 transition-all"
                       >
                         <Trash2 size={14} />
@@ -376,9 +366,9 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
                <form onSubmit={handleSubmit} className="p-10 space-y-6">
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-2xl font-black text-white italic uppercase">
-                      {editingItem ? 'Editar' : 'Nuevo'} {activeTab}
+                      {editingItem ? 'Editar' : 'Nuevo'} {activeTab === 'events' ? 'evento' : activeTab === 'news' ? 'artículo' : 'video'}
                     </h3>
-                    <button type="button" onClick={() => setShowModal(false)} className="p-2 text-gray-500 hover:text-white"><X /></button>
+                    <button type="button" onClick={() => setShowModal(false)} aria-label="Cerrar editor" className="p-2 text-gray-500 hover:text-white"><X /></button>
                   </div>
 
                   <div className="space-y-4">
@@ -398,7 +388,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
                       </label>
                       <textarea
                         rows={4}
-                        value={formData.content || formData.description}
+                        value={formData.content || formData.description || ''}
                         onChange={(e) => setFormData({...formData, content: e.target.value, description: e.target.value})}
                         className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-sm text-white outline-none focus:border-vinotinto-500"
                       />
@@ -436,6 +426,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
                       )}
                     </div>
 
+                    <label className="block">Enlace opcional<input type="url" className="block w-full p-3" value={formData.link_url||''} onChange={e=>setFormData({...formData,link_url:e.target.value})}/></label>
                     {activeTab === 'events' && (
                       <div>
                         <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest ml-1">Fecha del Evento</label>
@@ -478,7 +469,7 @@ const GestionContenido = ({ initialTab = 'news', isDarkMode, tabsFilter = 'all' 
 
                   <button 
                     type="submit" 
-                    disabled={loading}
+                    disabled={loading || uploading}
                     className="w-full py-5 bg-vinotinto-800 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-xl hover:bg-vinotinto-950 transition-all flex items-center justify-center gap-3"
                   >
                     {loading ? <Loader2 className="animate-spin" /> : <Save size={18} />}

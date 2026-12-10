@@ -76,7 +76,7 @@ const WhatsAppButton = () => {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-[90]" ref={panelRef}>
+    <div className="fixed bottom-5 left-5 z-[90]" ref={panelRef}>
       {/* Chat Panel */}
       <AnimatePresence>
         {isOpen && (
@@ -85,7 +85,7 @@ const WhatsAppButton = () => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="absolute bottom-20 right-0 w-[340px] sm:w-[370px] bg-white rounded-[1.5rem] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.25)] overflow-hidden border border-slate-100"
+            className="absolute bottom-20 left-0 w-[min(370px,calc(100vw-40px))] max-h-[calc(100dvh-112px)] overflow-y-auto bg-white rounded-[1.5rem] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.25)] overflow-x-hidden border border-slate-100"
           >
             {/* Header */}
             <div className="bg-[#075E54] p-5 flex items-center gap-4 relative">
@@ -280,7 +280,7 @@ const WhatsAppButton = () => {
       {/* Floating Button */}
       <motion.button
         onClick={isOpen ? () => setIsOpen(false) : handleOpen}
-        aria-label="Contactar por WhatsApp"
+        aria-label={isOpen?"Cerrar WhatsApp":"Contactar por WhatsApp"} aria-expanded={isOpen}
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.95 }}
         className="relative w-16 h-16 bg-[#25D366] rounded-full flex items-center justify-center text-white shadow-[0_8px_25px_-5px_rgba(37,211,102,0.5)] hover:shadow-[0_12px_35px_-5px_rgba(37,211,102,0.6)] transition-shadow"
@@ -322,10 +322,10 @@ const WhatsAppButton = () => {
             initial={{ opacity: 0, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 10 }}
-            className="absolute bottom-5 right-20 bg-white px-4 py-2 rounded-xl shadow-lg text-[11px] font-bold text-slate-700 whitespace-nowrap border border-slate-100 hidden sm:block"
+            className="absolute bottom-5 left-20 bg-white px-4 py-2 rounded-xl shadow-lg text-[11px] font-bold text-slate-700 whitespace-nowrap border border-slate-100 hidden lg:block"
           >
             💬 ¿Necesitas información?
-            <div className="absolute top-1/2 -right-1.5 -translate-y-1/2 w-3 h-3 bg-white border-r border-b border-slate-100 rotate-[-45deg]"></div >
+            <div className="absolute top-1/2 -left-1.5 -translate-y-1/2 w-3 h-3 bg-white border-l border-t border-slate-100 rotate-[-45deg]"></div >
           </motion.div>
         )}
       </AnimatePresence>

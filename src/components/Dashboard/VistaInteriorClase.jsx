@@ -895,7 +895,7 @@ const VistaInteriorClase = ({ curso, volver, isDarkMode, rol, ocultarVolver = fa
         </>
       )}
 
-      <ModalVistaContenido 
+      <ModalVistaContenido key={itemSeleccionado?.id}
         isOpen={!!itemSeleccionado}
         onClose={() => { setItemSeleccionado(null); cargarContenido(); }}
         isDarkMode={isDarkMode}

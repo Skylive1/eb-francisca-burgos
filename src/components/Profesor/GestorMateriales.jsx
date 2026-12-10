@@ -7,13 +7,16 @@ import {
   ChevronUp, Eye, Save, X, Loader2, DownloadCloud, Play, 
   ClipboardCheck, HelpCircle, Calendar, Clock, Award, GripVertical
 } from 'lucide-react';
+import { editableQuestions, validQuestions } from '../../lib/quizzes.mjs';
 import ModalClase from './ModalClase';
 import ModalItem from './ModalItem';
 import ModalVistaContenido from './ModalVistaContenido';
 import ItemContenidoInline from './ItemContenidoInline';
 import ModalBuzonReportes from './ModalBuzonReportes';
 
-const GestorMateriales = ({ clase, isDarkMode }) => {
+const GestorMateriales = ({ clase, isDarkMode, startActivity = false }) => {
+  const pendingActivity = useRef(startActivity);
+  const [loadError, setLoadError] = useState(false);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [modalClaseAbierto, setModalClaseAbierto] = useState(false);
   const [modalBuzonAbierto, setModalBuzonAbierto] = useState(false);
@@ -48,8 +51,20 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
 
   const cargarDatos = async () => {
     try {
-      const { data: leccionesData } = await supabase.from('lessons').select('*').eq('class_id', clase.id).order('created_at', { ascending: true });
-      if (!leccionesData) return;
+      setLoadError(false);
+      const { data: leccionesData, error } = await supabase.from('lessons').select('*').eq('class_id', clase.id).order('created_at', { ascending: true });
+      if (error) throw error;
+      if (pendingActivity.current) {
+        if (leccionesData.length) {
+          pendingActivity.current = false;
+          const first = leccionesData[0];
+          setTipoNuevo('tarea');
+          setForm(prev => ({ ...prev, lapso: String(first.lapso), leccionId: first.id }));
+          setModalAbierto(true);
+        } else {
+          setModalClaseAbierto(true);
+        }
+      }
       setLecciones(leccionesData);
       const lessonIds = leccionesData.map(l => l.id);
       if (lessonIds.length === 0) { setContenidosUnificados([]); setLoading(false); return; }
@@ -57,6 +72,7 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
         supabase.from('materials').select('*').in('lesson_id', lessonIds),
         supabase.from('tasks').select('*').in('lesson_id', lessonIds)
       ]);
+      if (materialsRes.error || tasksRes.error) throw materialsRes.error || tasksRes.error;
       const unificados = [
         ...(materialsRes.data || []).map(m => ({ ...m, itemType: 'material' })),
         ...(tasksRes.data || []).map(t => ({ ...t, itemType: 'tarea', type: t.type || 'tarea' }))
@@ -66,6 +82,7 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
       leccionesData.forEach(l => expandidas[l.id] = true);
       setClasesExpandidas(expandidas);
     } catch (error) {
+      setLoadError(true);
       console.error('Error cargando datos:', error);
     } finally {
       setLoading(false);
@@ -123,6 +140,7 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
         result = await supabase.from('lessons').insert([payload]).select();
       }
       if (result.error) throw result.error;
+      if (result.data?.length !== 1) throw new Error('No se confirmó el tema. Actualiza la clase.');
       await logAuditEvent({
         action: editandoClaseID ? 'editar_leccion' : 'crear_leccion',
         entity: 'lessons',
@@ -136,10 +154,17 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
 
   const guardarItem = async () => {
     if (!form.titulo.trim() || !form.leccionId) return alert('Datos incompletos');
+    if (tipoNuevo === 'cuestionario' && (!validQuestions(form.preguntas) || !Number.isInteger(form.duracion) || form.duracion < 1)) {
+      return alert('Indica una duración positiva, agrega preguntas, completa las opciones y marca la respuesta correcta en cada una.');
+    }
     setIsSaving(true);
     try {
       let finalUrl = form.url;
-      if (fileToUpload) {
+      if (tipoNuevo === 'cuestionario') {
+        const {error} = await supabase.from('quiz_keys').select('quiz_id').limit(0);
+        if (error) throw new Error('No se pudo verificar la protección de las respuestas. Comprueba la conexión y la actualización del sistema.');
+      }
+      if (tipoNuevo === 'guia' && fileToUpload) {
         const fileExt = fileToUpload.name.split('.').pop();
         const fileName = `${Date.now()}-${Math.floor(Math.random() * 1000)}.${fileExt}`;
         const filePath = `${clase.id}/${fileName}`;
@@ -165,14 +190,16 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
           source: form.fuentes || form.videoSource || '' 
         };
       }
-      const { error: dbError } = editandoID
-        ? await supabase.from(table).update(payload).eq('id', editandoID)
-        : await supabase.from(table).insert([payload]);
-      if (dbError) throw dbError;
+      let query = editandoID
+        ? supabase.from(table).update(payload).eq('id', editandoID)
+        : supabase.from(table).insert([payload]);
+      if (editandoID && tipoNuevo === 'cuestionario') query = query.eq('data->>revision', form.revision);
+      const {data:saved,error:dbError} = await query.select('id').single();
+      if (dbError || !saved?.id) throw dbError || new Error('No se confirmó la publicación. Actualiza la clase.');
       await logAuditEvent({
         action: editandoID ? `editar_${table === 'tasks' ? 'tarea' : 'material'}` : `publicar_${table === 'tasks' ? 'tarea' : 'material'}`,
         entity: table,
-        entityId: editandoID || null,
+        entityId: saved.id,
         details: `${editandoID ? 'Actualizó' : 'Publicó'} "${form.titulo}" (${tipoNuevo}) en ${clase.title || clase.titulo}`,
       });
       setEditandoID(null);
@@ -184,11 +211,11 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
   };
 
   const eliminarItem = async (item) => {
-    if (!window.confirm('¿Seguro que deseas eliminar esta asignación?')) return;
+    if (!window.confirm('¿Eliminar esta publicación y sus entregas o intentos asociados?')) return;
     try {
       const table = item.itemType === 'tarea' ? 'tasks' : 'materials';
-      if (item.itemType === 'tarea') await supabase.from('task_submissions').delete().eq('task_id', item.id);
-      const result = await supabase.from(table).delete().eq('id', item.id);
+      // La clave foránea resuelve las entregas en la misma transacción.
+      const result = await supabase.from(table).delete().eq('id', item.id).select('id').single();
       if (result.error) throw result.error;
       await logAuditEvent({
         action: `eliminar_${item.itemType === 'tarea' ? 'tarea' : 'material'}`,
@@ -203,7 +230,7 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
   const eliminarClase = async (id) => {
     if (!window.confirm('¿⚠️ Seguro que deseas eliminar toda la clase?')) return;
     try {
-      const result = await supabase.from('lessons').delete().eq('id', id);
+      const result = await supabase.from('lessons').delete().eq('id', id).select('id').single();
       if (result.error) throw result.error;
       await logAuditEvent({
         action: 'eliminar_leccion',
@@ -216,7 +243,14 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
     } catch (error) { alert("No se pudo eliminar la clase. Borra su contenido primero."); }
   };
 
-  const abrirEdicion = (item, lapNum) => {
+  const abrirEdicion = async (item, lapNum) => {
+    let preguntas = [];
+    if (item.type === 'cuestionario') {
+      try { preguntas = await editableQuestions(supabase,item); }
+      catch (error) { alert(error.message); return; }
+    }
+    setFileToUpload(null);
+    setFilePreview(null);
     setEditandoID(item.id);
     setTipoNuevo(item.type || item.itemType);
     setForm({
@@ -224,10 +258,12 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
       lapso: lapNum, leccionId: item.lesson_id, puntos: item.points || 20,
       fecha_entrega: item.due_date || '', fuentes: item.source || '',
       textType: item.text_type || 'simple', videoSource: item.source || 'youtube',
-      preguntas: item.data?.preguntas || [], duracion: item.data?.duracion || 60
+      preguntas, revision: item.data?.revision, formato: item.format, duracion: item.data?.duracion || 60
     });
     setModalAbierto(true);
   };
+
+  if (loadError) return <p role="alert">No se pudo cargar el contenido. <button className="adm-secondary" onClick={cargarDatos}>Reintentar</button></p>;
 
   if (loading) return (
     <div className="flex flex-col items-center justify-center py-32">
@@ -373,22 +409,22 @@ const GestorMateriales = ({ clase, isDarkMode }) => {
       />
 
       <ModalItem
-        isOpen={modalAbierto} onClose={() => setModalAbierto(false)} isDarkMode={isDarkMode}
+        isOpen={modalAbierto} onClose={() => { setModalAbierto(false); setFileToUpload(null); setFilePreview(null); }} isDarkMode={isDarkMode}
         editandoID={editandoID} guardarItem={guardarItem} tipoNuevo={tipoNuevo}
         setTipoNuevo={setTipoNuevo} tipoConfig={tipoConfig} setFilePreview={setFilePreview}
         lapsos={lapsos} form={form} setForm={setForm} lecciones={lecciones}
-        archivoArrastrando={archivoArrastrando} setArchivoArrastrando={setArchivoArrastrando}
+        archivoArrastrando={archivoArrastrando} setArchivoArrastrando={setArchivoArrastrando} setFileToUpload={setFileToUpload}
         handleFileDrop={handleFileDrop} fileInputRef={fileInputRef}
         filePreview={filePreview} processFile={processFile} isSaving={isSaving}
       />
 
       <ModalClase
-        isOpen={modalClaseAbierto} onClose={() => setModalClaseAbierto(false)} isDarkMode={isDarkMode}
+        isOpen={modalClaseAbierto} onClose={() => { pendingActivity.current = false; setModalClaseAbierto(false); }} isDarkMode={isDarkMode}
         editandoClaseID={editandoClaseID} nuevaClase={nuevaClase} setNuevaClase={setNuevaClase}
         lapsos={lapsos} guardarClase={guardarClase} eliminarClase={() => eliminarClase(editandoClaseID)}
       />
 
-      <ModalVistaContenido
+      <ModalVistaContenido key={visualizandoItem?.id}
         isOpen={!!visualizandoItem} onClose={() => setVisualizandoItem(null)}
         isDarkMode={isDarkMode} item={visualizandoItem} claseId={clase.id}
       />

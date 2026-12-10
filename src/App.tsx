@@ -31,9 +31,9 @@ const Privacidad = lazy(() => import('./Privacidad'));
 
 // Loading Fallback Component
 const RouteLoader = () => (
-  <div className="min-h-screen flex flex-col items-center justify-center bg-[#120306] text-white">
+  <div className="min-h-screen flex flex-col items-center justify-center bg-[#faf7f1] text-[#701c36]">
     <div className="w-12 h-12 border-4 border-gold border-t-transparent animate-spin rounded-full"></div>
-    <span className="mt-4 text-xs font-black uppercase tracking-widest text-slate-400">Cargando Terminal...</span>
+    <span className="mt-4 text-xs font-black uppercase tracking-widest text-vinotinto" role="status">Cargando…</span>
   </div>
 );
 
@@ -48,61 +48,42 @@ function SchoolWarning() {
 }
 
 const AppContent = () => {
-  const [showIntro, setShowIntro] = React.useState(false);
-  const [isScrolled, setIsScrolled] = React.useState(false);
   const { pathname } = useLocation();
 
   const hideHelpTools = pathname.startsWith('/profesor') || pathname.startsWith('/admin') || pathname.startsWith('/dashboard') || pathname.startsWith('/portal') || pathname.startsWith('/admin-login');
-
-  React.useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
-    };
-    window.addEventListener('scroll', handleScroll);
-
-    const hasSeenIntro = sessionStorage.getItem('hasSeenIntro_2026');
-    if (!hasSeenIntro) {
-      setShowIntro(true);
-      sessionStorage.setItem('hasSeenIntro_2026', 'true');
-    }
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, []);
 
   return (
     <div className="min-h-screen bg-[#fafafa] font-sans text-slate-900 selection:bg-gold/30 selection:text-black">
         <SchoolWarning />
         <Suspense fallback={<RouteLoader />}>
           <Routes>
-            <Route path="/" element={<MainLayout isScrolled={isScrolled}><Home isScrolled={isScrolled} showIntro={showIntro} /></MainLayout>} />
-            <Route path="/portal" element={<MainLayout isScrolled={isScrolled}><Portal /></MainLayout>} />
+            <Route path="/" element={<MainLayout><Home /></MainLayout>} />
+            <Route path="/portal" element={<MainLayout><Portal /></MainLayout>} />
             <Route path="/admin-login" element={<AdminPortal />} />
-            <Route path="/admisiones" element={<MainLayout isScrolled={isScrolled}><Admisiones /></MainLayout>} />
-            <Route path="/academia" element={<MainLayout isScrolled={isScrolled}><Academia /></MainLayout>} />
-            <Route path="/nosotros" element={<MainLayout isScrolled={isScrolled}><Nosotros /></MainLayout>} />
-            <Route path="/contacto" element={<MainLayout isScrolled={isScrolled}><Contacto /></MainLayout>} />
-            <Route path="/terminos" element={<MainLayout isScrolled={isScrolled}><Terminos /></MainLayout>} />
-            <Route path="/privacidad" element={<MainLayout isScrolled={isScrolled}><Privacidad /></MainLayout>} />
-            <Route path="/inscripcion" element={<FormularioInscripcion />} />
+            <Route path="/admisiones" element={<MainLayout><Admisiones /></MainLayout>} />
+            <Route path="/academia" element={<MainLayout><Academia /></MainLayout>} />
+            <Route path="/nosotros" element={<MainLayout><Nosotros /></MainLayout>} />
+            <Route path="/contacto" element={<MainLayout><Contacto /></MainLayout>} />
+            <Route path="/terminos" element={<MainLayout><Terminos /></MainLayout>} />
+            <Route path="/privacidad" element={<MainLayout><Privacidad /></MainLayout>} />
+            <Route path="/inscripcion" element={<MainLayout><FormularioInscripcion /></MainLayout>} />
 
             <Route path="/dashboard/*" element={<PantallaPrincipal rol="estudiante" onLogout={async () => {
-                await supabase.auth.signOut();
-                localStorage.clear();
-                window.location.href = '/portal';
+                const {error}=await supabase.auth.signOut();
+                if(error){window.alert('No se pudo cerrar la sesión. Comprueba la conexión y vuelve a intentarlo.');return;}
+                window.location.replace('/portal');
             }} />} />
 
             <Route path="/profesor/*" element={<PanelProfesor rol="profesor" onLogout={async () => {
-                await supabase.auth.signOut();
-                localStorage.clear();
-                window.location.href = '/portal';
+                const {error}=await supabase.auth.signOut();
+                if(error){window.alert('No se pudo cerrar la sesión. Comprueba la conexión y vuelve a intentarlo.');return;}
+                window.location.replace('/portal');
             }} />} />
 
             <Route path="/admin/*" element={<PanelAdmin rol="admin" onLogout={async () => {
-                await supabase.auth.signOut();
-                localStorage.clear();
-                window.location.href = '/admin-login';
+                const {error}=await supabase.auth.signOut();
+                if(error){window.alert('No se pudo cerrar la sesión. Comprueba la conexión y vuelve a intentarlo.');return;}
+                window.location.replace('/admin-login');
             }} />} />
             <Route path="*" element={<Navigate to="/portal" replace />} />
           </Routes>

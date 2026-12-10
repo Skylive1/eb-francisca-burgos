@@ -1,3 +1,5 @@
+import {saveClass} from '../../lib/schoolRecords.mjs';
+import {readAll} from '../Aula/agenda.mjs';
 import React, { useState, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -59,27 +61,15 @@ const GestionClases = ({ isDarkMode, onAuditClass }) => {
     setLoadError(false);
     setLoading(true);
     try {
-      const results = await Promise.all([
-        supabase.from('classes').select('*, profiles!classes_instructor_id_fkey(full_name)').order('title'),
-        supabase.from('profiles').select('id, full_name').eq('role', 'teacher').order('full_name'),
-        supabase.from('profiles').select('id, full_name, id_card, grade, grade_level').eq('role', 'student').order('full_name'),
-        supabase.from('subject_enrollments').select('class_id, student_id, profiles(full_name, grade, grade_level)'),
-        supabase.from('lessons').select('id, class_id'),
-        supabase.from('materials').select('id, lesson_id'),
-        supabase.from('tasks').select('id, class_id')
+      const [classesData,teachersData,studentsData,enrollmentsData,lessonsData,materialsData,tasksData] = await Promise.all([
+        readAll(()=>supabase.from('classes').select('*, profiles!classes_instructor_id_fkey(full_name)').order('title').order('id')),
+        readAll(()=>supabase.from('profiles').select('id, full_name').in('role',['teacher','profesor']).order('full_name').order('id')),
+        readAll(()=>supabase.from('profiles').select('id, full_name, id_card, grade, grade_level').in('role',['student','estudiante']).order('full_name').order('id')),
+        readAll(()=>supabase.from('subject_enrollments').select('class_id, student_id, profiles(full_name, grade, grade_level)').order('class_id').order('student_id')),
+        readAll(()=>supabase.from('lessons').select('id, class_id').order('id')),
+        readAll(()=>supabase.from('materials').select('id, lesson_id').order('id')),
+        readAll(()=>supabase.from('tasks').select('id, class_id').order('id'))
       ]);
-
-      const failed = results.find(result => result.error);
-      if (failed) throw failed.error;
-      const [
-        { data: classesData },
-        { data: teachersData },
-        { data: studentsData },
-        { data: enrollmentsData },
-        { data: lessonsData },
-        { data: materialsData },
-        { data: tasksData }
-      ] = results;
       const lessonToClass = {};
       (lessonsData || []).forEach(l => { lessonToClass[l.id] = l.class_id; });
 
@@ -110,7 +100,7 @@ const GestionClases = ({ isDarkMode, onAuditClass }) => {
   const handleDeleteClass = async (cls) => {
     if (!window.confirm(`¿Eliminar la materia "${cls.title}" y sus datos asociados?`)) return;
     try {
-      const { error } = await supabase.from('classes').delete().eq('id', cls.id);
+      const { error } = await supabase.from('classes').delete().eq('id', cls.id).select('id').single();
       if (error) throw error;
       await logAuditEvent({
         action: 'eliminar_materia',
@@ -176,41 +166,7 @@ const GestionClases = ({ isDarkMode, onAuditClass }) => {
     
     setSaving(true);
     try {
-      let classId = editingClass?.id;
-      const classPayload = { 
-        title: formData.title, 
-        instructor_id: formData.instructor_id, 
-        description: formData.description, 
-        color_bg: formData.color_bg 
-      };
-
-      if (editingClass) {
-        // 1. Actualizar datos de la materia
-        const { error: updateError } = await supabase.from('classes').update(classPayload).eq('id', classId);
-        if (updateError) throw updateError;
-
-        // 2. Limpiar inscripciones previas para re-inscribir (Wipe and Replace)
-        const { error: deleteError } = await supabase.from('subject_enrollments').delete().eq('class_id', classId);
-        if (deleteError) throw deleteError;
-      } else {
-        // 1. Crear nueva materia
-        const { data: newClass, error: insertError } = await supabase.from('classes').insert([classPayload]).select().single();
-        if (insertError) throw insertError;
-        if (!newClass) throw new Error("No se pudo crear la materia");
-        classId = newClass.id;
-      }
-      
-      // 3. Registrar nuevas inscripciones si hay estudiantes seleccionados
-      if (formData.selectedStudents.length > 0) {
-        const enrollments = formData.selectedStudents.map(sId => ({ 
-          student_id: sId, 
-          class_id: classId 
-        }));
-        
-        const { error: enrollError } = await supabase.from('subject_enrollments').insert(enrollments);
-        if (enrollError) throw enrollError;
-      }
-
+      const classId=await saveClass(supabase,editingClass,formData);
       await logAuditEvent({
         action: editingClass ? 'editar_materia' : 'crear_materia',
         entity: 'classes',
@@ -236,15 +192,8 @@ const GestionClases = ({ isDarkMode, onAuditClass }) => {
     <div className="space-y-8">
       {loadError && <p role="alert">No se pudo actualizar el listado de materias. <button type="button" onClick={fetchData}>Reintentar</button></p>}
       {/* HEADER BANNER */}
-      <div className={`flex flex-col md:flex-row justify-between items-start md:items-center pb-4 border-b gap-4 ${isDarkMode ? 'border-white/5' : 'border-gray-200'}`}>
-        <div>
-          <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${isDarkMode ? 'bg-vinotinto-900/30 text-gold border-vinotinto-700/30' : 'bg-vinotinto-50 text-vinotinto-800 border-vinotinto-100'}`}>
-            Plan Académico
-          </span>
-          <h2 className={`text-3xl font-display font-black tracking-tight uppercase italic mt-1 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-            Configuración de Clases & Materias
-          </h2>
-        </div>
+      <div className="adm-toolbar">
+        <h1 className="adm-module-heading">Clases y materias</h1>
         <div className="flex items-center gap-3 flex-wrap">
           <button
             onClick={() => setShowReorganize(true)}

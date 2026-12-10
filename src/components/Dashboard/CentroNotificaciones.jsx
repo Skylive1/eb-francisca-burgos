@@ -15,6 +15,7 @@ import { supabase } from '../../lib/supabaseClient';
 const CentroNotificaciones = ({ user, rol, alCerrar, alNavegar }) => {
   const [notificaciones, setNotificaciones] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     fetchNotificaciones();
@@ -36,6 +37,7 @@ const CentroNotificaciones = ({ user, rol, alCerrar, alNavegar }) => {
 
   const fetchNotificaciones = async () => {
     setLoading(true);
+    setFailed(false);
     try {
       const { data, error } = await supabase
         .from('notifications')
@@ -47,6 +49,7 @@ const CentroNotificaciones = ({ user, rol, alCerrar, alNavegar }) => {
       if (error) throw error;
       setNotificaciones(data || []);
     } catch (err) {
+      setFailed(true);
       console.error("Error fetching notifications:", err);
     } finally {
       setLoading(false);
@@ -55,7 +58,8 @@ const CentroNotificaciones = ({ user, rol, alCerrar, alNavegar }) => {
 
   const marcarLeida = async (id) => {
     try {
-      await supabase.from('notifications').update({ read: true }).eq('id', id);
+      const {error}=await supabase.from('notifications').update({ read: true }).eq('id', id).eq('user_id',user.id);
+      if(error)throw error;
       setNotificaciones(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
     } catch (err) {
       console.error("Error marking as read:", err);
@@ -85,7 +89,7 @@ const CentroNotificaciones = ({ user, rol, alCerrar, alNavegar }) => {
       <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
          {loading ? (
            <div className="py-20 text-center opacity-20"><Bell className="w-12 h-12 animate-bounce mx-auto" /></div>
-         ) : notificaciones.length === 0 ? (
+         ) : failed ? <p role="alert">No se pudieron consultar los avisos. <button onClick={fetchNotificaciones}>Reintentar</button></p> : notificaciones.length === 0 ? (
            <div className="py-20 text-center space-y-4">
               <div className="w-20 h-20 bg-gray-50 rounded-[2rem] flex items-center justify-center mx-auto text-gray-200">
                  <Bell size={40} />
@@ -98,6 +102,8 @@ const CentroNotificaciones = ({ user, rol, alCerrar, alNavegar }) => {
                key={n.id}
                initial={{ opacity: 0, x: 20 }}
                animate={{ opacity: 1, x: 0 }}
+               role="button" tabIndex={0}
+               onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();manejarClick(n)}}}
                onClick={() => manejarClick(n)}
                className={`p-6 rounded-[2.5rem] border cursor-pointer transition-all group relative overflow-hidden ${n.read ? 'bg-white border-gray-100 opacity-60' : 'bg-white border-vinotinto-100 shadow-lg shadow-vinotinto-50/50'}`}
              >

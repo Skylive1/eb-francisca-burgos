@@ -1,17 +1,7 @@
 import { sendSchoolMail } from './lib/schoolMail';
 import React from 'react';
 import { motion } from 'framer-motion';
-import { 
-  Phone, 
-  Mail, 
-  MapPin, 
-  Clock, 
-  Send, 
-  MessageSquare,
-  Globe,
-  Camera,
-  ArrowRight
-} from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, Send } from 'lucide-react';
 
 const Contacto = () => {
   const [formData, setFormData] = React.useState({
@@ -22,30 +12,35 @@ const Contacto = () => {
   });
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [feedback, setFeedback] = React.useState<{ok:boolean,text:string}|null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    setFeedback(null);
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setFeedback(null);
     setIsSubmitting(true);
     try {
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-School-Delivery': 'browser' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(formData),
+        signal: AbortSignal.timeout(25000)
       });
       const result = await response.json();
-      if (response.ok && (result.delivery || result.success)) {
+      if (response.ok && (result.delivery || result.success === true)) {
         if (result.delivery) await sendSchoolMail(result.delivery);
-        alert('¡Mensaje enviado con éxito! Nos pondremos en contacto pronto.');
+        setFeedback({ok:true,text:'Mensaje enviado. Gracias por escribirnos.'});
         setFormData({ name: '', email: '', subject: '', message: '' });
       } else {
-        alert(result.error || 'No se pudo confirmar el envío del mensaje.');
+        setFeedback({ok:false,text:response.status===400 ? 'Revisa el nombre, el correo, el asunto y el mensaje.' : 'No se pudo confirmar el envío del mensaje.'});
       }
     } catch (error) {
-      alert('No se pudo confirmar el envío del correo. Tus datos siguen en el formulario.');
+      setFeedback({ok:false,text:'No se pudo confirmar el envío del correo. Tus datos siguen en el formulario.'});
     } finally {
       setIsSubmitting(false);
     }
@@ -53,34 +48,6 @@ const Contacto = () => {
 
   return (
     <>
-      {/* Hero Section */}
-      <section className="relative min-h-[50vh] flex items-center overflow-hidden bg-vinotinto-dark pt-[16vh] pb-16">
-        <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-gradient-to-br from-vinotinto-dark via-vinotinto to-vinotinto-dark opacity-95"></div>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,rgba(184,134,11,0.15),transparent_60%)]"></div>
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-8 w-full text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
-            <motion.span
-              className="inline-flex items-center gap-3 bg-white/5 backdrop-blur-md text-gold border border-white/10 px-6 py-2.5 rounded-full text-[11px] font-black uppercase tracking-[0.3em] mb-8 shadow-xl"
-            >
-              Canales de Comunicación
-            </motion.span>
-            <h2 className="text-5xl lg:text-8xl font-display font-black mb-6 leading-[0.95] tracking-tighter text-white drop-shadow-2xl italic">
-              Contáctanos <span className="text-gold">Hoy</span>
-            </h2>
-            <p className="text-xl text-white/60 mb-10 max-w-2xl mx-auto font-medium leading-relaxed">
-              Estamos aquí para atender sus dudas, sugerencias y brindarle toda la información que necesite sobre nuestra institución.
-            </p>
-          </motion.div>
-        </div>
-      </section>
-
       {/* Main Content */}
       <section className="py-32 px-8 bg-white relative overflow-hidden">
         <div className="max-w-7xl mx-auto">
@@ -115,7 +82,7 @@ const Contacto = () => {
                     iconColor: "text-gold",
                     label: "Ubicación",
                     value: "Municipio Dabajuro, Edo. Falcón",
-                    sub: "Sector La Gran Vía"
+                    sub: "Venezuela"
                   },
                   {
                     Icon: Clock,
@@ -138,29 +105,14 @@ const Contacto = () => {
                     </div>
                     <div>
                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">{item.label}</p>
-                      <p className="text-lg font-display font-black text-slate-900 tracking-tight">{item.value}</p>
+                      <p className="text-lg font-display font-black text-slate-900 tracking-tight">{i < 3 ? <a className="hover:underline" href={['tel:+584245833511','mailto:'+item.value,'#ubicacion'][i]}>{item.value}</a> : item.value}</p>
                       <p className="text-slate-500 text-xs font-medium mt-1">{item.sub}</p>
                     </div>
                   </motion.div>
                 ))}
               </div>
 
-              <div className="pt-8">
-                <p className="text-[10px] font-black text-gold uppercase tracking-[0.4em] mb-6">Síguenos en Redes</p>
-                <div className="flex gap-4">
-                  {[Camera, Globe, MessageSquare].map((Icon, i) => (
-                    <motion.a
-                      key={i}
-                      href="#"
-                      whileHover={{ y: -5, backgroundColor: "#7a0026", color: "#fff" }}
-                      className="w-14 h-14 bg-slate-50 border border-slate-100 rounded-2xl flex items-center justify-center text-slate-400 transition-all shadow-sm"
-                    >
-                      <Icon size={24} />
-                    </motion.a>
-                  ))}
-                </div>
               </div>
-            </div>
 
             {/* Form Column */}
             <div className="lg:col-span-7">
@@ -176,13 +128,15 @@ const Contacto = () => {
                     Envíanos un <span className="text-vinotinto">Mensaje</span>
                   </h4>
 
-                  <form onSubmit={handleSubmit} className="space-y-6">
+                  <form onSubmit={handleSubmit} aria-busy={isSubmitting} className="space-y-6">
+                    <fieldset disabled={isSubmitting} className="space-y-6 min-w-0">
                     <div className="grid md:grid-cols-2 gap-6">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre Completo</label>
+                        <label htmlFor="Contacto-name" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre Completo</label>
                         <input
                           type="text"
                           name="name"
+                          id="Contacto-name" maxLength={320} pattern={'.*\\S.*'}
                           value={formData.name}
                           onChange={handleChange}
                           required
@@ -191,10 +145,11 @@ const Contacto = () => {
                         />
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Correo Electrónico</label>
+                        <label htmlFor="Contacto-email" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Correo Electrónico</label>
                         <input
                           type="email"
                           name="email"
+                          id="Contacto-email" maxLength={320}
                           value={formData.email}
                           onChange={handleChange}
                           required
@@ -205,9 +160,10 @@ const Contacto = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Asunto</label>
+                      <label htmlFor="Contacto-subject" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Asunto</label>
                       <select
                         name="subject"
+                        id="Contacto-subject"
                         value={formData.subject}
                         onChange={handleChange}
                         required
@@ -223,9 +179,10 @@ const Contacto = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Mensaje</label>
+                      <label htmlFor="Contacto-message" className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Mensaje</label>
                       <textarea
                         name="message"
+                        id="Contacto-message" maxLength={8000}
                         value={formData.message}
                         onChange={handleChange}
                         required
@@ -245,6 +202,8 @@ const Contacto = () => {
                       <Send size={18} className="relative z-10 group-hover:translate-x-2 group-hover:-translate-y-1 transition-transform" />
                       <div className="absolute inset-0 bg-gold translate-y-full group-hover:translate-y-0 transition-transform duration-500"></div>
                     </motion.button>
+                    </fieldset>
+                    {feedback && <p role={feedback.ok?'status':'alert'} className={feedback.ok?'text-emerald-800':'text-red-800'}>{feedback.text}</p>}
                   </form>
                 </div>
               </motion.div>
@@ -254,12 +213,10 @@ const Contacto = () => {
       </section>
 
       {/* Map Section */}
-      <section className="h-[500px] w-full bg-slate-100 grayscale hover:grayscale-0 transition-all duration-1000 overflow-hidden">
-        {/* Placeholder for map - in a real app use an iframe or map library */}
-        <div className="w-full h-full flex flex-col items-center justify-center bg-slate-200 gap-4">
-          <MapPin size={48} className="text-vinotinto animate-bounce" />
-          <p className="text-slate-500 font-display font-black uppercase tracking-widest text-sm">Municipio Dabajuro, Edo. Falcón</p>
-        </div>
+      <section id="ubicacion" className="school-wrap admission-notice">
+        <div><p className="school-label">Ubicación</p><h2>Dabajuro, estado Falcón</h2>
+        <p>Para coordinar tu visita y confirmar la dirección de la sede, comunícate con el colegio.</p></div>
+        <a className="school-btn" href="https://www.google.com/maps/search/?api=1&amp;query=Colegio+Francisca+Elena+Burgos+Dabajuro+Falcon" target="_blank" rel="noreferrer">Buscar en Google Maps</a>
       </section>
     </>
   );

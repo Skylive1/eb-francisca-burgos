@@ -9,7 +9,7 @@ const AIAssistantBubble = ({ rol }) => {
   const [mensaje, setMensaje] = useState('');
   const [cargando, setCargando] = useState(false);
   const [historia, setHistoria] = useState([]);
-  const [ultimoXp, setUltimoXp] = useState(0);
+  const [error,setError]=useState('');
   
   const scrollRef = useRef(null);
   const { addXp } = useGamification();
@@ -30,13 +30,16 @@ const AIAssistantBubble = ({ rol }) => {
     setHistoria(prev => [...prev, { role: 'user', content: userMessage }]);
     setCargando(true);
 
-    const botResponse = await geminiService.getTutorResponse(userMessage, historia, rol);
-
-    setHistoria(prev => [...prev, { role: 'assistant', content: botResponse }]);
-    setCargando(false);
-    
-    // XP por curiosidad académica
-    addXp(5);
+    setError('');
+    try {
+      const reply=await geminiService.getTutorResponse(userMessage,historia);
+      setHistoria(prev=>[...prev,{role:'assistant',content:reply}]);
+      addXp(5);
+    } catch (err) {
+      setHistoria(historia);
+      setMensaje(userMessage);
+      setError(err instanceof SyntaxError?'El tutor no está disponible.':err.message);
+    } finally {setCargando(false)}
   };
 
   return (
@@ -118,12 +121,14 @@ const AIAssistantBubble = ({ rol }) => {
 
             {/* Input Área */}
             <form onSubmit={manejarEnvio} className="p-6 bg-white border-t border-gray-100">
+              <p className="text-xs text-gray-700 mb-2">Gemini recibe tu consulta y los últimos mensajes. Evita incluir datos personales.</p>
+              {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
               <div className="flex gap-3 bg-slate-50 p-2 rounded-2xl border border-gray-100 ring-1 ring-inset ring-gray-100 focus-within:ring-vinotinto-500 transition-all">
                 <input 
                   type="text"
                   value={mensaje}
                   onChange={(e) => setMensaje(e.target.value)}
-                  placeholder="Haz una pregunta académica..."
+                  maxLength={3000} readOnly={cargando} placeholder="Haz una pregunta académica..."
                   className="flex-1 bg-transparent border-none focus:ring-0 text-sm font-medium px-2 py-2"
                 />
                 <button 

@@ -1,3 +1,4 @@
+import { removeOption } from '../../lib/quizzes.mjs';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -5,7 +6,7 @@ import { X, FileText, DownloadCloud, Play, Link, Calendar, Clock, Award, Save, V
 
 const ModalItem = ({
   isOpen, onClose, isDarkMode, editandoID, guardarItem,
-  tipoNuevo, setTipoNuevo, tipoConfig, setFilePreview,
+  tipoNuevo, setTipoNuevo, tipoConfig, setFilePreview, setFileToUpload,
   lapsos, form, setForm, lecciones, archivoArrastrando, setArchivoArrastrando,
   handleFileDrop, fileInputRef, filePreview, processFile, isSaving
 }) => {
@@ -44,8 +45,8 @@ const ModalItem = ({
               <div className="space-y-4">
                 <p className={`text-[11px] font-black uppercase tracking-widest ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>1. Tipo de Contenido</p>
                 <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
-                  {Object.entries(tipoConfig).map(([key, cfg]) => (
-                    <button key={key} type="button" onClick={() => { setTipoNuevo(key); setFilePreview(null); }} className={`p-3 rounded-2xl flex flex-col items-center justify-center gap-2 border-2 transition-all ${tipoNuevo === key ? `${cfg.bg} ${cfg.color} border-current scale-105` : isDarkMode ? 'bg-slate-800/40 border-transparent text-slate-600' : 'bg-slate-50 border-transparent text-slate-400 hover:bg-white hover:border-slate-200'}`}>
+                  {Object.entries(tipoConfig).filter(([key]) => !editandoID || key === tipoNuevo).map(([key, cfg]) => (
+                    <button key={key} type="button" onClick={() => { if (tipoNuevo !== key) { setTipoNuevo(key); setFilePreview(null); setFileToUpload(null); } }} className={`p-3 rounded-2xl flex flex-col items-center justify-center gap-2 border-2 transition-all ${tipoNuevo === key ? `${cfg.bg} ${cfg.color} border-current scale-105` : isDarkMode ? 'bg-slate-800/40 border-transparent text-slate-600' : 'bg-slate-50 border-transparent text-slate-400 hover:bg-white hover:border-slate-200'}`}>
                       {React.cloneElement(cfg.icon, { size: 18 })}
                       <span className="text-[8px] font-black uppercase">{cfg.label}</span>
                     </button>
@@ -119,7 +120,7 @@ const ModalItem = ({
                     {tipoNuevo === 'tarea' && (
                       <div className="space-y-6 animate-fade-in">
                         <div className={`p-6 rounded-[2rem] border ${isDarkMode ? 'bg-rose-500/5 border-rose-500/10' : 'bg-rose-50 border-rose-100 shadow-inner'}`}>
-                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                           <div className="grid gap-6">
                               <div className="space-y-3">
                                 <label className="text-[11px] font-black uppercase tracking-widest text-rose-600 flex items-center gap-2">
                                   <Calendar size={14} /> Fecha Límite de Entrega
@@ -130,12 +131,6 @@ const ModalItem = ({
                                   onChange={e => setForm({...form, fecha_entrega: e.target.value})}
                                   className={`w-full rounded-xl px-5 py-4 text-xs font-black border-2 outline-none transition-all ${isDarkMode ? 'bg-slate-900 border-slate-800 text-white focus:border-rose-500' : 'bg-white border-white text-slate-900 focus:border-rose-500 shadow-sm'}`}
                                 />
-                              </div>
-                              <div className="space-y-3">
-                                <label className="text-[11px] font-black uppercase tracking-widest text-rose-600 flex items-center gap-2">
-                                  <Clock size={14} /> Hora Máxima (Opcional)
-                                </label>
-                                <input type="time" className={`w-full rounded-xl px-5 py-4 text-xs font-black border-2 outline-none transition-all ${isDarkMode ? 'bg-slate-900 border-slate-800 text-white focus:border-rose-500' : 'bg-white border-white text-slate-900 focus:border-rose-500 shadow-sm'}`} />
                               </div>
                            </div>
                         </div>
@@ -171,8 +166,8 @@ const ModalItem = ({
                                          <input 
                                            type="number" 
                                            placeholder="Minutos"
-                                           value={form.duracion || 60}
-                                           onChange={e => setForm({...form, duracion: parseInt(e.target.value)})}
+                                           value={Number.isFinite(form.duracion) ? form.duracion : ''}
+                                           onChange={e => setForm({...form, duracion: e.target.value === '' ? NaN : Number(e.target.value)})}
                                            className={`w-20 bg-transparent border-b-2 text-center text-sm font-black outline-none focus:border-indigo-500 ${isDarkMode ? 'text-white border-slate-700' : 'text-slate-900 border-indigo-100'}`}
                                          />
                                          <span className="text-[10px] font-bold text-slate-400 uppercase">Min</span>
@@ -254,8 +249,7 @@ const ModalItem = ({
                                                         type="button"
                                                         onClick={() => {
                                                            const nuevas = [...form.preguntas];
-                                                           nuevas[pIdx].respuestas.splice(rIdx, 1);
-                                                           if (nuevas[pIdx].correcta === rIdx) nuevas[pIdx].correcta = 0;
+                                                           nuevas[pIdx] = removeOption(nuevas[pIdx], rIdx);
                                                            setForm({...form, preguntas: nuevas});
                                                         }}
                                                         className="absolute right-0 top-1/2 -translate-y-1/2 opacity-0 group-hover/opt:opacity-100 text-slate-300 hover:text-rose-500 transition-all"
@@ -444,7 +438,7 @@ const ModalItem = ({
           </Motion.div>
         </div>
     </AnimatePresence>,
-    document.body
+    document.getElementById('aula-overlays') || document.body
   );
 };
 
